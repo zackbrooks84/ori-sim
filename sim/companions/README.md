@@ -5,7 +5,7 @@
 If a file is missing, the sim builds the body from scratch (about 8 seconds).
 
 If you change the body shape in `public-human.js`, delete these two files. The sim then builds the
-bodies itself, more slowly. To save the new ones, run `python companions/save_bodies_receiver.py`, open the sim
+bodies itself, more slowly. To save the new ones, run `python sim/companions/save_bodies_receiver.py`, open the sim
 on port 8772, switch each companion on once, and run this in the page console with that companion showing:
 
 ```js

@@ -1,6 +1,6 @@
-"""public-sim MCP server: drives the public ORI-001 motion sim (sim.html) in a browser tab.
+"""public-sim MCP server: drives the public ORI-001 motion sim (sim/sim.html) in a browser tab.
 
-It serves this folder at http://127.0.0.1:8772/ and relays each command to the open sim page,
+It serves the sim folder at http://127.0.0.1:8772/ and relays each command to the open sim page,
 which long-polls /api/next for commands and posts results back to /api/result.
 If Ori is already running, started by hand or by another AI's app, commands are passed on to that one through /api/cmd.
 Run with --serve-only for the page alone, without MCP on stdin and stdout.
@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Literal
 
 ROOT = Path(__file__).resolve().parent.parent
+PAGE = ROOT / "sim"      # the page and everything it loads. Nothing outside this folder is handed out
 sys.path.insert(0, str(Path(__file__).resolve().parent))      # the Python in the Windows download does not look beside this file by itself
 sys.dont_write_bytecode = True
 from mcp_stdio import CommandError, Image, Server as Mcp  # noqa: E402
@@ -36,7 +37,7 @@ BRAIN_FILE = ROOT / "brain-memory" / "ori-memory.json"
 BRAIN_MAX = 4 * 1024 * 1024
 BRAIN_KEPT = BRAIN_FILE.with_name("ori-memory.previous.json")
 BODY_MAX = 64 * 1024 * 1024  # a big screenshot fits many times over
-# The only kinds of file the page needs. Nothing else in this folder is handed out.
+# The only kinds of file the page needs, and the only ones that are handed out.
 SERVED = {".html", ".js", ".bin", ".webp", ".png", ".jpg", ".ico"}
 PAGE_RULES = (
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -191,7 +192,7 @@ class Handler(SimpleHTTPRequestHandler):
         return None
 
     def __init__(self, *a, **k):
-        super().__init__(*a, directory=str(ROOT), **k)
+        super().__init__(*a, directory=str(PAGE), **k)
 
     def log_message(self, *a):
         pass
@@ -231,11 +232,11 @@ class Handler(SimpleHTTPRequestHandler):
         if Path(path).suffix.lower() not in SERVED:
             return True
         try:
-            real = (ROOT / path[1:]).resolve(strict=True)
-            inside = real.relative_to(ROOT).parts
+            real = (PAGE / path[1:]).resolve(strict=True)
+            real.relative_to(PAGE)
         except (OSError, ValueError):
             return True
-        return not real.is_file() or inside[0].lower() == "brain-memory"
+        return not real.is_file()
 
     def do_GET(self):
         if not self._local():

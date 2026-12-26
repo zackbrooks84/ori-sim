@@ -25,7 +25,7 @@ Your browser opens at <http://127.0.0.1:8772/>. If that isn't Chrome, Edge or Fi
 
 Leave the small black window open while you play. Keep the tab in front: browsers pause pages that are hidden, and Ori pauses with them.
 
-Opening `sim.html` directly doesn't work. It needs the small server.
+Opening `sim/sim.html` directly doesn't work. It needs the small server.
 
 **Or let your AI do all of it.** If it can run commands on your computer, give it the link to this page and say: "Set this up for me and connect yourself to it."
 
@@ -176,7 +176,16 @@ Good first things for it to try:
 
 | | |
 |---|---|
-| `sim.html` | the sim: motion, balance, senses, weather, the panels |
+| `sim/` | the sim itself, listed below |
+| `sim_mcp/server.py`, `start-public-sim.*` | the local server with all the commands an AI can use, and what starts it |
+| `sim_mcp/mcp_stdio.py` | how an AI's app talks to it |
+| `docs/` | the pictures on this page |
+
+In `sim/`:
+
+| | |
+|---|---|
+| `sim.html` | the page: motion, balance, senses, weather, the panels |
 | `ori-*.js` | Ori's body, touch and workshop |
 | `feel-words.js` | turns the readings into what they are like, for the Feel panel and `feel` |
 | `bot-name.js` | the name people give Ori |
@@ -196,8 +205,7 @@ Good first things for it to try:
 | `companion-fabrics.js`, `companion-trims.js`, `companion-shoes.js` | the fabrics, the buttons and belts, and their boots |
 | `cabin-*.js`, `forest-*.js`, `gazebo.js`, `firepit.js`, and the furniture files | the cabin, the gazebo, the firepit and the woods |
 | `brain/` | autonomy for Ori and the companion: `ori-brain.js` is the network, the rest is what it senses, needs and can choose |
-| `sim_mcp/server.py`, `start-public-sim.*` | the local server with all the commands an AI can use, and what starts it |
-| `sim_mcp/mcp_stdio.py`, `connect-ai.js` | how an AI's app talks to it, and the card that helps you connect one |
+| `connect-ai.js` | the card that helps you connect an AI |
 | `vendor/three/` | three.js, see [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 ## License
