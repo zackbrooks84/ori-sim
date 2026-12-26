@@ -6,7 +6,7 @@ You can walk Ori around yourself, switch on Autonomy and let it decide what to d
 
 The name is Hebrew for "my light".
 
-![Toasting marshmallows at the firepit, feeding the ducks from the dock, and a hug in the snow](docs/ori-clip.webp)
+![Ori walking through its six finishes, a companion getting a glass of water, a walk home in the rain, nature TV on the couch, and snow at night](docs/ori-clip.webp)
 
 ## Start it
 
