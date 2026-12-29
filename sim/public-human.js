@@ -716,8 +716,8 @@ const rigShaderBase = shader => {
         p0.z += br;
         vec3 hd = p0 - vec3(0.0, ${(HEADC.y).toFixed(5)}, ${(HEADC.z).toFixed(5)});
         float smFront = smoothstep(0.048, 0.078, hd.z);
-        float cornerW = smoothstep(0.004, 0.018, abs(hd.x)) * exp(-pow((abs(hd.x) - ${(MOUTH_W + 0.0005).toFixed(4)}) / 0.015, 2.0)) * exp(-pow((hd.y - ${(MOUTH_Y).toFixed(5)}) / 0.019, 2.0)) * smFront;
-        float cheekW = exp(-pow((abs(hd.x) - 0.036) / 0.022, 2.0)) * exp(-pow((hd.y + 0.022) / 0.022, 2.0)) * smFront;
+        float cornerW = smoothstep(0.004, 0.018, abs(hd.x)) * exp(-pow2((abs(hd.x) - ${(MOUTH_W + 0.0005).toFixed(4)}) / 0.015)) * exp(-pow2((hd.y - ${(MOUTH_Y).toFixed(5)}) / 0.019)) * smFront;
+        float cheekW = exp(-pow2((abs(hd.x) - 0.036) / 0.022)) * exp(-pow2((hd.y + 0.022) / 0.022)) * smFront;
         p0.y += (0.0028 * cornerW + 0.0010 * cheekW) * uRestSmile;
         p0.x += sign(hd.x) * (0.0012 * cornerW) * uRestSmile;
         p0.z += (-0.0014 * cornerW + 0.0008 * cheekW) * uRestSmile;
@@ -804,7 +804,7 @@ const skin = new THREE.Mesh(geo, skinMat); skin.frustumCulled = false; own(skin)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLipUV=(position.xy-vec2(0.,${HEADC.y.toFixed(6)}))/vec2(.180,.240)+.5;
         vLipRim=${FEM ? 'smoothstep(.06,.40,aRim)*(1.-smoothstep(.0205,.0230,abs(position.x)))' : 'smoothstep(.08,.70,aRim)*(1.-smoothstep(.0215,.0255,abs(position.x)))'};
-        vLipSeam=exp(-pow((position.y-${(HEADC.y + MOUTH_Y).toFixed(6)})/.0016,2.))*(1.-smoothstep(${FEM ? '.014,.0202' : '.0170,.0250'},abs(position.x)))*(1.-aIn);
+        vLipSeam=exp(-pow2((position.y-${(HEADC.y + MOUTH_Y).toFixed(6)})/.0016))*(1.-smoothstep(${FEM ? '.014,.0202' : '.0170,.0250'},abs(position.x)))*(1.-aIn);
         vOralLight=1.-.88*aIn*smoothstep(.002,.024,${(HEADC.z + 0.095).toFixed(6)}-position.z);
         vLipOutside=1.-aIn;`);
     shader.fragmentShader = shader.fragmentShader

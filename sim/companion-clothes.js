@@ -274,16 +274,20 @@ export function createClothes(THREE, B) {
         const mate = chair.all.find(f => f.kind === kind && kind !== 'arm' && Math.abs(f.o.rotation.x - o.rotation.x) < 0.02 && Math.abs(mF.copy(f.o.matrixWorld).invert().multiply(o.matrixWorld).elements[12 + ax] + half[ax] - f.top) < 0.03);
         if (mate) { const e = mF.elements, u = 3 - ax; mate.x0 = Math.min(mate.x0, e[12] - half[0]); mate.x1 = Math.max(mate.x1, e[12] + half[0]); mate.u0 = Math.min(mate.u0, e[12 + u] - half[u]); mate.u1 = Math.max(mate.u1, e[12 + u] + half[u]); }
         else chair.all.push({ o, kind, ax, top: half[ax], x0: -half[0], x1: half[0], u0: -half[3 - ax], u1: half[3 - ax], deep: kind === 'arm' ? 0.03 : 0.30, e: null }); }
-      for (const f of chair.all) { if (f.kind === 'seat') f.u1 = Math.max(f.u1, (0.235 - f.o.position.z) / Math.cos(f.o.rotation.x)); if (f.kind === 'back') { f.u0 -= 0.12; f.x0 -= 0.01; f.x1 += 0.01; } } } }
+      for (const f of chair.all) { if (f.kind === 'seat' && at.userData.seatProxy) { f.x0 -= 0.02; f.x1 += 0.02; }   /* the stand-in boards are cut 2 cm short of the real wood at each side */ if (f.kind === 'seat') f.u1 = Math.max(f.u1, (0.235 - f.o.position.z) / Math.cos(f.o.rotation.x)); if (f.kind === 'back') { f.u0 -= 0.12; f.x0 -= 0.01; f.x1 += 0.01; } } } }
     for (const f of chair.all) { f.o.updateWorldMatrix(true, false); f.e = f.o.matrixWorld.elements; }
   }
   const met = new Float64Array(20);   // the faces near one point: normal, and how far off it is
   // Someone holding them: the other body does not give either, so cloth between the two is squeezed flat between them.
   function guestFace(who, x, y, z, room, q) { const h = who.near(x, y, z, room); if (!h || h.d < -0.03) return q; const d = h.d - 0.0015, o = who.outward(x, y, z, h); met[q] = o[0]; met[q + 1] = o[1]; met[q + 2] = o[2]; met[q + 3] = d; return q + 4; }
+  // the cloth is a net of straight threads: near the edge of the seat it is held a little further off, so that a thread going over the edge does not cut through the wood
+  const round = d => 0.009 * Math.max(0, 1 - Math.abs(d) / 0.03);
   function chairFaces(x, y, z, room) {
     let q = 0; for (const f of chair.all) { const e = f.e, dx = x - e[12], dy = y - e[13], dz = z - e[14], u = f.ax === 1 ? 8 : 4, v = f.ax * 4, a = e[v] * dx + e[v + 1] * dy + e[v + 2] * dz - f.top - 0.003; if (a > room || a < -f.deep) continue;
-      const X = e[0] * dx + e[1] * dy + e[2] * dz; if (X < f.x0 || X > f.x1) continue; const U = e[u] * dx + e[u + 1] * dy + e[u + 2] * dz; if (U < f.u0 || U > f.u1) continue;
-      if (q < 16) { met[q] = e[v]; met[q + 1] = e[v + 1]; met[q + 2] = e[v + 2]; met[q + 3] = a; q += 4; } }
+      const X = e[0] * dx + e[1] * dy + e[2] * dz, over = Math.max(f.x0 - X, X - f.x1); if (over > (f.kind === 'seat' ? room : 0)) continue; const U = e[u] * dx + e[u + 1] * dy + e[u + 2] * dz; if (U < f.u0 || U > f.u1) continue;
+      // cloth hanging over the side of the seat lies against that side. Lifted straight up on to the seat instead, it slides off, is pulled in under it and is lifted again, and the hem flaps
+      if (f.kind === 'seat' && (over > 0 || a < -0.004 && -over < -a)) { if (a < 0 && q < 16) { const s = X > (f.x0 + f.x1) / 2 ? 1 : -1; met[q] = s * e[0]; met[q + 1] = s * e[1]; met[q + 2] = s * e[2]; met[q + 3] = over - 0.003 - round(a); q += 4; } continue; }
+      if (q < 16) { met[q] = e[v]; met[q + 1] = e[v + 1]; met[q + 2] = e[v + 2]; met[q + 3] = f.kind === 'seat' ? a - round(over) : a; q += 4; } }
     return q;
   }
   // Cloth between the body and the chair is squeezed flat. The wood does not give, so there the body lets the cloth lie on the wood instead of the two pushing it back and forth.
@@ -322,8 +326,8 @@ export function createClothes(THREE, B) {
       if (layer[i] && under) { const u = under.x0, v = under.x, m = under.nrm, L = under.near; let b = G.hint[i], bd = 1e9; { const j = b * 3; bd = (u[j] - X) ** 2 + (u[j + 1] - Y) ** 2 + (u[j + 2] - W) ** 2; } for (let g = 0; g < 8; g++) { let c = -1; for (let j = b * 9, e = j + 9; j < e && L[j] >= 0; j++) { const o = L[j] * 3, d = (u[o] - X) ** 2 + (u[o + 1] - Y) ** 2 + (u[o + 2] - W) ** 2; if (d < bd) { bd = d; c = L[j]; } } if (c < 0) break; b = c; }
         // the search from neighbour to neighbour can get stuck where the jeans fold at the hip, so now and then each point looks through all of them
         if (((i + G.looked) & 7) === 0) for (let j = 0, o = 0; j < under.n; j++, o += 3) { const e = u[o] - X; if (e * e >= bd) continue; const d = e * e + (u[o + 1] - Y) ** 2 + (u[o + 2] - W) ** 2; if (d < bd) { bd = d; b = j; } }
-        G.hint[i] = b;
-        const o = b * 3, nx = m[o], ny = m[o + 1], nz = m[o + 2], d = (X - u[o]) * nx + (Y - u[o + 1]) * ny + (W - u[o + 2]) * nz, e = faces ? squeezed(d - 0.005 - under.lift[b], nx, ny, nz, faces) : d - 0.005 - under.lift[b]; if (e < 0.02 && d > -0.05 && bd < 0.0036) { const j = q * 9, sx = (v[o] - u[o]) / n, sy = (v[o + 1] - u[o + 1]) / n, sz = (v[o + 2] - u[o + 2]) / n, vn = nx * sx + ny * sy + nz * sz; ci[q++] = a; cd[j] = nx; cd[j + 1] = ny; cd[j + 2] = nz; cd[j + 3] = nx * X + ny * Y + nz * W - e; cd[j + 4] = vn; cd[j + 5] = sx; cd[j + 6] = sy; cd[j + 7] = sz; cd[j + 8] = mu; } }
+        G.hint[i] = b;      // in the crease at the hip the far side of the fold can be the nearest: it faces into the body, and the body says which way is out
+        const o = b * 3, nx = m[o], ny = m[o + 1], nz = m[o + 2], d = (X - u[o]) * nx + (Y - u[o + 1]) * ny + (W - u[o + 2]) * nz, e = faces ? squeezed(d - 0.005 - under.lift[b], nx, ny, nz, faces) : d - 0.005 - under.lift[b]; if (e < 0.02 && d > -0.05 && bd < 0.0036 && !(has && nx * best[0] + ny * best[1] + nz * best[2] < -0.2)) { const j = q * 9, sx = (v[o] - u[o]) / n, sy = (v[o + 1] - u[o + 1]) / n, sz = (v[o + 2] - u[o + 2]) / n, vn = nx * sx + ny * sy + nz * sz; ci[q++] = a; cd[j] = nx; cd[j + 1] = ny; cd[j + 2] = nz; cd[j + 3] = nx * X + ny * Y + nz * W - e; cd[j + 4] = vn; cd[j + 5] = sx; cd[j + 6] = sy; cd[j + 7] = sz; cd[j + 8] = mu; } }
       if (sheet && !G.legs && Y < rest.seat + 0.05) q = plane(con, q, a, 0, 1, 0, rest.seat + 0.006, 0.10);   // smoothed flat as they sat down, so it slides
       if (faces) for (let k = 0; k < faces; k += 4) { const nx = met[k], ny = met[k + 1], nz = met[k + 2]; q = plane(con, q, a, nx, ny, nz, nx * X + ny * Y + nz * W - met[k + 3], has && near < 0.004 ? 1.0 : 0.35); }   // held fast where they lean or sit on it
       else if (Y < floor + 0.03) q = plane(con, q, a, 0, 1, 0, floor, 0.5);
@@ -360,10 +364,38 @@ export function createClothes(THREE, B) {
     placeLimbs(n, gliding); placeBends(n); measureLegs(n); support(); for (let k = 0; k < 3; k++) air[k] = 0.5 * (now[12 + k] - was[12 + k]) / (n * h);
     for (const G of all) { holdAt(G); G.x0.set(G.x); meet(G, G === top ? jeans : null, n); runCloth(G, n, h, air, calm, gliding ? carry(G, n) : null); if (G === jeans) draw(G); }
   }
-  const readBones = out => { const M = bones.value; for (let b = 0; b < NB; b++) { const e = M[b].elements; for (let k = 0; k < 16; k++) out[b * 16 + k] = e[k]; } };
+  // An arm turns inside its sleeve. When the whole of that turn goes into the cloth (palms down, a hand at the mouth) the sleeve
+  // is wrung like a rag and shuts right through the arm, so the cloth is given only the first part of it and slides round for the rest.
+  const ROLL = [0, 0, 0, 0], ROLLS = 0.45, qR = new THREE.Quaternion(), qP = new THREE.Quaternion(), axR = V(), mR = new THREE.Matrix4(), mP = new THREE.Matrix4();
+  function easeRoll(out) {
+    for (let k = 0; k < 2; k++) { axR.set(k ? -aD[0] : aD[0], aD[1], 0).normalize();
+      for (let j = 0; j < 2; j++) { const b = 3 + 6 * k + j, i = 2 * k + j, at = j ? EL : SH, x = k ? -at.x : at.x;
+        mR.fromArray(out, b * 16); qR.setFromRotationMatrix(mR); qP.setFromRotationMatrix(mP.fromArray(out, (j ? b - 1 : 1) * 16)).invert().multiply(qR);
+        let t = 2 * Math.atan2(qP.x * axR.x + qP.y * axR.y, qP.w); t += TAU * Math.round((ROLL[i] - t) / TAU); if (Math.abs(t) > 1.5 * Math.PI) t -= TAU * Math.sign(t); ROLL[i] = t;
+        mP.makeRotationAxis(axR, ROLLS * Math.tanh(t / ROLLS) - t); mP.setPosition(x - mP.elements[0] * x - mP.elements[4] * at.y - mP.elements[8] * at.z, at.y - mP.elements[1] * x - mP.elements[5] * at.y - mP.elements[9] * at.z, at.z - mP.elements[2] * x - mP.elements[6] * at.y - mP.elements[10] * at.z);
+        mR.multiply(mP).toArray(out, b * 16); } }
+  }
+  const readBones = out => { const M = bones.value; for (let b = 0; b < NB; b++) { const e = M[b].elements; for (let k = 0; k < 16; k++) out[b * 16 + k] = e[k]; } easeRoll(out); };
   // The body was put somewhere else at once: carry the cloth along with the hips, then let the body move through the
   // change in small steps so the limbs push the cloth as they would have.
   const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = V(), vB = V(), one = V(1, 1, 1), tmp = V();
+  // A sleeve has to go round its arm. A quick change of pose can put the arm out through the side of it, and once the cloth is on the
+  // wrong side the arm itself keeps it there. So every ring of threads is counted round the arm, and one that does not go round is put back on.
+  const SLEEVES = [0, 1].map(k => { const p = top.shape['sleeve' + k], rows = []; for (let j = 0; j <= p.R; j++) { let s = 0; for (let i = 0; i < p.C; i++) { const a = p.id(j, i) * 3; s += ((Math.abs(top.rest[a]) - SH.x) * aD[0] + (top.rest[a + 1] - SH.y) * aD[1] - Z.upperArm) / p.C; } rows.push(s); } return { p, rows, off: new Uint8Array(p.R + 1), cap: k * 6 }; });
+  function reseat() {
+    let n = 0;
+    for (const { p, rows, off, cap } of SLEEVES) { off.fill(0); let some = false;
+      for (let j = 4; j <= p.R; j++) { if (Math.abs(rows[j]) < 0.035) continue;      // the elbow itself goes by the rings on both sides of it
+        const o = (cap + (rows[j] > 0 ? 1 : 0)) * 3, ax = capB[o] - capA[o], ay = capB[o + 1] - capA[o + 1], az = capB[o + 2] - capA[o + 2], l = Math.hypot(ax, ay, az), X = ax / l, Y = ay / l, W = az / l, flat = Math.abs(Y) < 0.8;
+        let ux = flat ? -W : 0, uy = flat ? 0 : W, uz = flat ? X : -Y; const m = Math.hypot(ux, uy, uz); ux /= m; uy /= m; uz /= m; const vx = Y * uz - W * uy, vy = W * ux - X * uz, vz = X * uy - Y * ux;
+        let round = 0, last = 0; for (let i = 0; i <= p.C; i++) { const a = p.id(j, i % p.C) * 3, dx = top.x[a] - capA[o], dy = top.x[a + 1] - capA[o + 1], dz = top.x[a + 2] - capA[o + 2], g = Math.atan2(dx * vx + dy * vy + dz * vz, dx * ux + dy * uy + dz * uz); if (i) { let d = g - last; d -= TAU * Math.round(d / TAU); round += d; } last = g; }
+        if (Math.abs(round) < 3) { off[j] = 1; some = true; } }
+      if (!some) continue;
+      for (let j = 4; j <= p.R; j++) if (Math.abs(rows[j]) < 0.035) { let a = j, b = j; while (Math.abs(rows[a]) < 0.035) a--; while (Math.abs(rows[b]) < 0.035) b++; if (off[a] || off[b]) off[j] = 2; }
+      for (let j = 4; j <= p.R; j++) if (off[j]) { n++; for (let i = 0; i < p.C; i++) { const a = p.id(j, i) * 3, x = top.rest[a], y = top.rest[a + 1], z = top.rest[a + 2]; let X = 0, Y = 0, W = 0; for (let q = a; q < a + 3; q++) { const w = top.rideW[q], e = top.rideB[q] * 16; if (!w) continue; X += w * (now[e] * x + now[e + 4] * y + now[e + 8] * z + now[e + 12]); Y += w * (now[e + 1] * x + now[e + 5] * y + now[e + 9] * z + now[e + 13]); W += w * (now[e + 2] * x + now[e + 6] * y + now[e + 10] * z + now[e + 14]); }
+        top.x[a] = top.p[a] = X; top.x[a + 1] = top.p[a + 1] = Y; top.x[a + 2] = top.p[a + 2] = W; } } }
+    state.reseated = (state.reseated || 0) + n; return n;
+  }
   function glide(steps, settle) {
     holdShoes(); const fresh = SHOD.fresh;
     // up from a seat or the bed and on their feet: what they wear hangs as it was cut and settles from there, with no corner left folded the way they sat on it
@@ -381,7 +413,7 @@ export function createClothes(THREE, B) {
     now.set(from); was.set(from); for (const G of all) holdAt(G, true); shoes.seen = false;
     state.far = 0.03; for (let s = 1; s <= steps + settle; s++) { was.set(now); SHOD.grow = fresh ? 0.3 + 0.7 * step(0, steps, s) : 1;
       if (s <= steps) { const t = s === steps ? 1 : step(0, 1, s / steps); for (let b = 0; b < NB; b++) { const c = CENTRE[b]; mA.fromArray(from, b * 16); mB.fromArray(goal, b * 16); vA.copy(c).applyMatrix4(mA); vB.copy(c).applyMatrix4(mB); qA.setFromRotationMatrix(mA); qB.setFromRotationMatrix(mB); qA.slerp(qB, t); vA.lerp(vB, t); mA.makeRotationFromQuaternion(qA); tmp.copy(c).applyMatrix4(mA); mA.setPosition(vA.sub(tmp)); mA.toArray(now, b * 16); } }
-      afloat = s <= steps; run(4, 1 / RATE, s > steps ? 6 : 3, true); }
+      afloat = s <= steps; run(4, 1 / RATE, s > steps ? 6 : 3, true); if (s >= steps) reseat(); }
     now.set(goal); was.set(goal); for (const G of all) for (let i = 0; i < G.p.length; i++) G.p[i] = G.x[i] - (G.x[i] - G.p[i]) * 0.3;
   }
   const mirror = p => V(-p.x, p.y, p.z), CENTRE = [V(0, HIP, 0), V(0, HIP + 0.14, -0.01), V(0, NECK.y, NECK.z), ...[SH, EL, WR, HP, KN, AN].map(p => V(...at(p))), ...[SH, EL, WR, HP, KN, AN].map(mirror)];
@@ -427,7 +459,7 @@ export function createClothes(THREE, B) {
     for (let c = 1; c <= parts; c++) { if (c > 1) was.set(now); if (c === parts) now.set(goal); else for (let k = 0; k < NB * 16; k++) now[k] = from[k] + (goal[k] - from[k]) * c / parts; run(n, dt / (n * parts), state.still > 0.8 ? 8 * (state.still - 0.8) : 0); }
     for (const G of all) settleRipples(G);
     rub(dt, 1 - step(0.06, 0.45, far / dt));
-    draw(jeans); draw(top); pressUnder();
+    reseat(); was.set(from); for (const G of all) { hush(G); draw(G, G.seen); } pressUnder();
     // cloth at rest on a body at rest needs no work
     let mv = 0, bad = false; for (const G of all) for (let i = 0; i < G.n * 3; i += 7) { const d = G.x[i] - G.x0[i]; if (!(d === d)) bad = true; if (d > mv) mv = d; else if (-d > mv) mv = -d; }
     if (bad) { for (const G of all) { G.x.set(G.rest); G.p.set(G.rest); } state.ready = false; return; }
@@ -475,8 +507,16 @@ export function createClothes(THREE, B) {
       J[a] -= nx * h; J[a + 1] -= ny * h; J[a + 2] -= nz * h;
     }
   }
-  function draw(G) {
-    const D = G.draw, { P, N, F, lip, lipT } = D; if (!D) return; for (const p of D.list) drawPiece(p, G.x, G.nrm, P, N, F);
+  // Cloth caught between two things (a hip and a chair, one fold and the next) is never quite at rest: it trembles by a millimetre or so, and
+  // where two layers lie together that decides which of them is seen, so they flicker. What is drawn goes along with the body and
+  // follows the cloth only once it has moved further than that, and otherwise eases towards it.
+  const TREMBLE = 0.0015;
+  function hush(G) {
+    const x = G.x; if (!G.seen) { G.seen = Float32Array.from(x); return; } const s = G.seen, go = carry(G, 1, s);
+    for (let i = 0; i < x.length; i += 3) { const X = s[i] + go[i], Y = s[i + 1] + go[i + 1], W = s[i + 2] + go[i + 2], a = x[i] - X, b = x[i + 1] - Y, c = x[i + 2] - W, d = Math.sqrt(a * a + b * b + c * c), k = d > TREMBLE ? Math.max(0.05, 1 - TREMBLE / d) : 0.05; s[i] = X + a * k; s[i + 1] = Y + b * k; s[i + 2] = W + c * k; }
+  }
+  function draw(G, x = G.x) {
+    const D = G.draw, { P, N, F, lip, lipT } = D; if (!D) return; for (const p of D.list) drawPiece(p, x, G.nrm, P, N, F);
     for (const l of lip) { const n = l.e.length; for (let k = 0; k < n; k++) { const e = l.e[k] * 3, a = l.a[k] * 3, b = l.b[k] * 3, nx = N[e], ny = N[e + 1], nz = N[e + 2]; let ox = P[e] - P[a], oy = P[e + 1] - P[a + 1], oz = P[e + 2] - P[a + 2]; const L = 1 / (Math.sqrt(ox * ox + oy * oy + oz * oz) + 1e-9); ox *= L; oy *= L; oz *= L; const w = lipT * 0.45;
       let q = (l.vo + k) * 3; P[q] = P[e] + ox * w - nx * lipT * 0.5; P[q + 1] = P[e + 1] + oy * w - ny * lipT * 0.5; P[q + 2] = P[e + 2] + oz * w - nz * lipT * 0.5; N[q] = ox; N[q + 1] = oy; N[q + 2] = oz;
       q += n * 3; P[q] = P[e] - nx * lipT; P[q + 1] = P[e + 1] - ny * lipT; P[q + 2] = P[e + 2] - nz * lipT; N[q] = -nx; N[q + 1] = -ny; N[q + 2] = -nz;
@@ -495,7 +535,7 @@ export function createClothes(THREE, B) {
     for (let i = 0, a = 0; i < air.length; i++, a += 3) { const k = air[i]; if (k === 0) continue; P[a] = at[a] + X * k; P[a + 1] = at[a + 1] + Y * k; P[a + 2] = at[a + 2] + W * k; }
     D.up[0].needsUpdate = true; G.buttons?.userData.draw(P, N);
   }
-  const drawAll = () => { for (const G of all) draw(G); PRESS.at?.fill(-1); pressUnder(); };
+  const drawAll = () => { for (const G of all) { G.seen?.set(G.x); draw(G); } PRESS.at?.fill(-1); pressUnder(); };
   const inner = cutUnder(); dress(jeans, looks.jeans, true); dress(top, looks.top, true); { const m = dress(inner, looks.under), g = m.geometry, P = g.attributes.position.array, n = P.length / 3, b = new Float32Array(n * 2), w = new Float32Array(n); for (let i = 0; i < n; i++) { b[i * 2] = 1; w[i] = step(HIP + 0.06, HIP + 0.26, P[i * 3 + 1]); } g.setAttribute('aBone', new THREE.BufferAttribute(b, 2)); g.setAttribute('aBoneW', new THREE.BufferAttribute(w, 1)); }
   coverSkin(THREE, { ...B, neck: neckRim });
   // buttons, belt

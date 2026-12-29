@@ -143,14 +143,14 @@ function waterMaterial(u) {
         vec3 seen = vec3(0.0); float share = 0.0, F = 0.0;
         for (int i = 0; i < 5; i++) {                                     // the waves within this pixel, from leaning away to leaning toward the eye
           float t = -1.4 + 0.7 * float(i), w = exp(-0.5 * t * t); vec2 sl = s - back * t * spread; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y));
-          float facing = dot(n, V); w *= max(facing, 0.0) + 0.004; facing = max(facing, 0.01);
+          float facing = dot(n, V); w *= max(facing, 0.0) + 0.004; facing = clamp(facing, 0.01, 1.0);
           vec3 R = reflect(-V, n); R.y = max(R.y, 0.004); vec4 m = toMirror * vec4(vW + R * 90.0, 1.0); vec2 uv = clamp(m.xy / max(m.w, 1e-4), 0.003, 0.997);
           float f = 0.02 + 0.98 * pow(1.0 - facing, 5.0); seen += w * f * texture2D(mirror, uv).rgb; F += w * f; share += w;
         }
         seen /= share; F /= share;
         // the sun or the moon on the waves
         vec3 H = normalize(V + sunDir); float var_ = unseen + 0.00016; vec2 miss = -H.xz / max(H.y, 0.05) - s;
-        float glint = exp(-0.5 * dot(miss, miss) / var_) / (6.283 * var_) / (4.0 * max(V.y, 0.06)) * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0));
+        float glint = exp(-0.5 * dot(miss, miss) / var_) / (6.283 * var_) / (4.0 * max(V.y, 0.06)) * (0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0));
         seen += sunColor * min(glint * 0.32, 6.0) * smoothstep(0.0, 0.05, sunDir.y);
         float deep = max(0.0, -d) * 0.24, clear_ = exp(-deep * 1.5 / max(0.16, V.y));
         vec3 color = seen + (1.0 - F) * (1.0 - clear_) * body; float solid = 1.0 - (1.0 - F) * clear_;

@@ -17,14 +17,14 @@ export function binder(list, R0) {
 export function pocketPlan(garment, { FEM, HIP, pit }) {
   const both = (kind, f, o) => [1, -1].map(m => ({ kind, m, shape: (a, b) => { const [x, y] = f(a * m, b); return [x * m, y]; }, ...o }));
   if (garment === 'jeans') { const w = FEM ? 0.050 : 0.054, x = FEM ? 0.076 : 0.080, top = HIP + (FEM ? 0.004 : 0.008), h = FEM ? 0.118 : 0.128; return both(20, (a, b) => [x + a * w * (1 - 0.10 * b) - 0.004 * b, top + 0.006 * a - h * b * (1 - 0.16 * a * a)], { front: false, thick: 0.0022, w: w * 2, h, nx: 8, ny: 9 }); }
-  if (FEM) { const h = 0.150; return both(20, (a, b) => [0.112 + a * 0.054, HIP - 0.055 - h * b], { front: true, thick: 0.0050, w: 0.108, h, nx: 8, ny: 10, only: ['body'] }); }
+  if (FEM) { const h = 0.150; return both(20, (a, b) => [0.112 + a * 0.054, HIP - 0.055 - h * b], { front: true, thick: 0.0050, w: 0.108, h, nx: 18, ny: 24, only: ['body'] }); }
   const w = 0.038, h = 0.112, y = pit + 0.052; return [...both(20, (a, b) => [0.117 + a * w, y - h * b * (1 - 0.10 * a * a)], { front: true, thick: 0.0024, w: w * 2, h, nx: 8, ny: 9, only: ['body', 'front'] }), ...both(21, (a, b) => [0.117 + a * (w + 0.002), y + 0.007 - 0.044 * b * (1 - 0.22 * a * a)], { front: true, thick: 0.0052, w: w * 2, h: 0.044, nx: 8, ny: 4, only: ['body', 'front'] })];
 }
 // Lays the pockets out: points tied to the cloth, how high each stands off it, and the faces. vo is where they start in the mesh.
 export function layPockets(plan, tie, vo) {
   const n = plan.reduce((s, p) => s + (p.nx + 1) * (p.ny + 1) + 4 * (p.nx + p.ny), 0), G = { n, vo, I: new Int32Array(n * 4), W: new Float32Array(n * 4), up: new Float32Array(n), inner: new Int32Array(n).fill(-1), cut: new Float32Array(n * 2), kind: new Float32Array(n * 2), idx: [] }; let k = 0;
   for (const p of plan) {
-    const base = k, id = (j, i) => base + j * (p.nx + 1) + i, put = (t, up, j, i, inner) => { G.I.set(t.i, k * 4); G.W.set(t.w, k * 4); G.up[k] = up; G.inner[k] = inner; const a = i / p.nx, b = j / p.ny; G.cut[k * 2] = Math.min(Math.min(a, 1 - a) * p.w, (1 - b) * p.h); G.cut[k * 2 + 1] = b * p.h; G.kind[k * 2] = p.kind; G.kind[k * 2 + 1] = (a - 0.5) * p.w; return k++; }, spots = [];
+    const base = k, id = (j, i) => base + j * (p.nx + 1) + i, put = (t, up, j, i, inner) => { G.I.set(t.i, k * 4); G.W.set(t.w, k * 4); G.up[k] = up; G.inner[k] = inner; const a = i / p.nx, b = j / p.ny; G.cut[k * 2] = Math.min(Math.min(a, 1 - a) * p.w, (1 - b) * p.h); G.cut[k * 2 + 1] = b * p.h; G.kind[k * 2] = p.kind + (inner >= 0 ? 0.3 : 0); G.kind[k * 2 + 1] = (a - 0.5) * p.w; return k++; }, spots = [];
     for (let j = 0; j <= p.ny; j++) for (let i = 0; i <= p.nx; i++) { const a = i / p.nx * 2 - 1, b = j / p.ny, t = tie(...p.shape(a, b), p.front, p.only); spots.push(t); put(t, p.thick * (1 + 0.55 * (1 - a * a) * Math.sin(Math.PI * Math.min(1, b * 1.05)) + 0.35 * Math.max(0, 1 - b * 6) * (1 - a * a)), j, i, -1); }
     const turn = p.front, tri = (a, b, c) => turn ? G.idx.push(a, b, c) : G.idx.push(a, c, b);
     for (let j = 0; j < p.ny; j++) for (let i = 0; i < p.nx; i++) { tri(vo + id(j, i), vo + id(j + 1, i), vo + id(j, i + 1)); tri(vo + id(j, i + 1), vo + id(j + 1, i), vo + id(j + 1, i + 1)); }

@@ -150,11 +150,11 @@ function blanketMaterial(thick, noise) {
   m.onBeforeCompile = sh => { sh.uniforms.sThick = thick; sh.uniforms.sNoise = noise;
     sh.vertexShader = 'attribute vec3 puff, lie; uniform float sThick; varying vec3 vLie;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += puff * sThick; vLie = lie;');
     sh.fragmentShader = `uniform sampler2D sNoise; uniform float sThick; varying vec3 vLie;
-      float roofRise(vec3 lie, float away) { vec2 p = lie.xy; float ridge = exp(-pow(lie.z / 0.075, 2.0)) * (1.0 - smoothstep(0.05, 0.17, sThick)) * (1.0 - smoothstep(5.0, 16.0, away));
+      float roofRise(vec3 lie, float away) { vec2 p = lie.xy; float ridge = exp(-lie.z * lie.z / 0.005625) * (1.0 - smoothstep(0.05, 0.17, sThick)) * (1.0 - smoothstep(5.0, 16.0, away));
         return 0.055 * min(1.0, sThick / 0.05) * texture2D(sNoise, p / 2.6).r + 0.007 * texture2D(sNoise, p / 1.1).g + 0.008 * ridge; }
       ` + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
       { float n = 0.30 * texture2D(sNoise, vLie.xy / 3.1 + 0.3).r + 0.35 * texture2D(sNoise, vLie.xy / 0.9).g + 0.35 * texture2D(sNoise, vLie.yx / 0.37).g; n = clamp((n - 0.24) / 0.52, 0.0, 1.0);
-        n -= 0.22 * exp(-pow(vLie.z / 0.05, 2.0));                       // it catches along the seams first
+        n -= 0.22 * exp(-vLie.z * vLie.z / 0.0025);                       // it catches along the seams first
         float much = 1.0 - exp(-sThick / 0.0045); diffuseColor.a *= smoothstep(n - 0.12, n + 0.22, much * 1.35 - 0.08); if (diffuseColor.a < 0.02) discard; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float away = length(vViewPosition), rise = roofRise(vLie, away), riseX = roofRise(vLie + dFdx(vLie), away) - rise, riseY = roofRise(vLie + dFdy(vLie), away) - rise; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), tx = cross(py, normal), ty = cross(normal, px); float det = dot(px, tx);

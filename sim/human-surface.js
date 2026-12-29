@@ -130,9 +130,9 @@ export function dressSkin(THREE, geo, {HIP, HEADC, SH, EL, WR, KN, AN, aD, aN, F
           nasalLight=clamp(vColor.r/.86,0.,1.);
         vec3 tint=diffuseColor.rgb*vec3(.88,.77,.69);
         float front=smoothstep(.005,.055,head.z)*smoothstep(-.125,-.085,head.y)*(1.-smoothstep(.095,.118,head.y));
-        float cheekWarm=exp(-pow((abs(head.x)-.042)/.028,2.)-pow((head.y+.018)/.024,2.))*front;
-        float noseWarm=exp(-pow(head.x/.014,2.)-pow((head.y+.024)/.024,2.))*front;
-        float socketShade=exp(-pow((abs(head.x)-.031)/.020,2.)-pow((head.y-.003)/.015,2.))*front;
+        float cheekWarm=exp(-pow2((abs(head.x)-.042)/.028)-pow2((head.y+.018)/.024))*front;
+        float noseWarm=exp(-pow2(head.x/.014)-pow2((head.y+.024)/.024))*front;
+        float socketShade=exp(-pow2((abs(head.x)-.031)/.020)-pow2((head.y-.003)/.015))*front;
         tint*=vec3(1.+.045*cheekWarm+.035*noseWarm,1.-.025*cheekWarm-.020*noseWarm,1.-.035*cheekWarm-.025*noseWarm);
         tint*=1.-${FEM ? '.03' : '.07'}*socketShade;
         ${FEM ? `// soft fill under her brow hairs
@@ -145,7 +145,7 @@ export function dressSkin(THREE, geo, {HIP, HEADC, SH, EL, WR, KN, AN, aD, aN, F
 
         float throat=smoothstep(-.210,-.145,head.y)*(1.-smoothstep(-.110,-.078,head.y))
           *(1.-smoothstep(.045,.095,abs(head.x)))*smoothstep(-.045,.025,head.z);
-        float jawShade=exp(-pow(abs(head.y+.118)/.028,2.));
+        float jawShade=exp(-pow2(abs(head.y+.118)/.028));
         tint*=1.-.10*jawShade*throat;
         tint*=1.+(detail.r-.5)*vec3(.09,.12,.14)+(detail.g-.5)*.065;
 

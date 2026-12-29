@@ -20,7 +20,7 @@ export const SENSE_NAMES = [
   'soft_ground',     // grass or rug underfoot rather than boards or stone
   ...GROUND_NAMES,   // where on the grounds, once outside
   'ori_coming_to_me',
-  'time_together', 'shared_moment', 'watching_tv', 'tv_new_scene', 'tv_documentary', 'tv_nature', 'tv_night_sky', 'tv_stale',
+  'time_together', 'shared_moment', 'watching_tv', 'tv_new_scene', 'tv_documentary', 'tv_nature', 'tv_night_sky', 'tv_stale', 'sharing_bed',
   ...SNOW_NAMES,
 ];
 const c = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));

@@ -71,14 +71,14 @@ function buildFrame(parentGroup, ENV) {
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
   const HOLO_F = `
-  uniform vec3 uColor; uniform float uScan, uReveal, uXray, uOpacity, uHi, uDim, uLayer;
+  uniform vec3 uColor; uniform float uScan, uReveal, uXray, uOpacity, uHi, uDim, uLayer; float sq(float x) { return x * x; }
   varying vec3 vN; varying vec3 vW; varying vec3 vV;
   void main(){
     if (vW.y > uReveal || uLayer < 0.002) discard;
-    float f = pow(1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.0);
+    float f = sq(1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0));
     float hatch = smoothstep(0.9, 1.0, fract(vW.y * 90.0 + vW.x * 6.0)) * 0.1;
-    float scan = exp(-pow((vW.y - uScan) * 16.0, 2.0));
-    float edge = exp(-pow((vW.y - uReveal) * 28.0, 2.0));
+    float scan = exp(-sq((vW.y - uScan) * 16.0));
+    float edge = exp(-sq((vW.y - uReveal) * 28.0));
     float a = (0.018 + f * 0.3 + hatch * 0.7) * mix(1.0, 0.3, uXray) * uOpacity;
     a *= mix(1.0, 0.2, uDim);
     a += scan * 0.3 + edge * 0.9 + uHi * (0.05 + f * 0.45);
@@ -88,12 +88,12 @@ function buildFrame(parentGroup, ENV) {
   const LINE_V = `varying vec3 vW;
   void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
   const LINE_F = `
-  uniform vec3 uColor; uniform float uOpacity, uScan, uReveal, uHi, uDim, uXray, uLayer;
+  uniform vec3 uColor; uniform float uOpacity, uScan, uReveal, uHi, uDim, uXray, uLayer; float sq(float x) { return x * x; }
   varying vec3 vW;
   void main(){
     if (vW.y > uReveal || uLayer < 0.002) discard;
-    float scan = exp(-pow((vW.y - uScan) * 16.0, 2.0));
-    float edge = exp(-pow((vW.y - uReveal) * 28.0, 2.0));
+    float scan = exp(-sq((vW.y - uScan) * 16.0));
+    float edge = exp(-sq((vW.y - uReveal) * 28.0));
     float a = uOpacity * mix(1.0, 0.22, uDim) * mix(1.0, 0.5, uXray) + scan * 0.45 + edge + uHi * 0.35;
     gl_FragColor = vec4(uColor + vec3(0.6, 0.9, 1.0) * (scan * 0.7 + edge + uHi * 0.4), clamp(a * uLayer, 0.0, 1.0));
   }`;

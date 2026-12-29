@@ -154,8 +154,10 @@ export function dressBed(room,w,length,height,far,spread) {
   inlay.rotation.y=Math.PI;inlay.position.set(0,height+.286,back-.035);bed.add(inlay);
   const quilt=makeBlanket(w,length,spread);
   quilt.position.set(0,height,far-.40);bed.add(quilt);
-  const pillow=makeBedPillow(.68,.095,.38);
-  pillow.position.set(0,height+.0475,far-.22);
-  bed.add(pillow);
+  for (const side of [-1,1]) {      // one each
+    const pillow=makeBedPillow(.68,.095,.38);
+    pillow.position.set(side*w*.225,height+.0475,far-.22);
+    bed.add(pillow);
+  }
   return bed;
 }

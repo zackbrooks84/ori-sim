@@ -52,15 +52,15 @@ export function clothMaterials(THREE, B) {
     bool patch_ = kind > 19.5; float leg = smoothstep(${f(HIP - 0.03)}, ${f(HIP - 0.12)}, y), top = y - ${f(waistY)};
     float th = mix(0.5, thread(p), uFabOn), near = seen(fwidth(p.x) / 0.0009);
     // where wear has taken the blue out: the front of the thighs, the knees, the seat, every ridge and seam
-    float out_ = front * (0.75 * exp(-pow((x - 0.095) / 0.050, 2.0)) * smoothstep(${f(HIP - 0.04)}, ${f(HIP - 0.16)}, y) * smoothstep(${f(HIP - 0.62)}, ${f(HIP - 0.30)}, y)) + (1.0 - front) * 0.35 * exp(-pow((y - ${f(HIP - 0.03)}) / 0.07, 2.0));
+    float out_ = front * (0.75 * exp(-pow2((x - 0.095) / 0.050)) * smoothstep(${f(HIP - 0.04)}, ${f(HIP - 0.16)}, y) * smoothstep(${f(HIP - 0.62)}, ${f(HIP - 0.30)}, y)) + (1.0 - front) * 0.35 * exp(-pow2((y - ${f(HIP - 0.03)}) / 0.07));
     out_ *= 0.75 + 0.5 * big;
-    float fan = front * exp(-pow((y - ${f(HIP - 0.045)}) / 0.040, 2.0)) * smoothstep(0.015, 0.05, x); float ray = fan * smoothstep(0.62, 0.80, cnoise(vec2((y - 0.35 * x) / 0.0085, x * 9.0 + sign(vRest.x) * 4.0)));
+    float fan = front * exp(-pow2((y - ${f(HIP - 0.045)}) / 0.040)) * smoothstep(0.015, 0.05, x); float ray = fan * smoothstep(0.62, 0.80, cnoise(vec2((y - 0.35 * x) / 0.0085, x * 9.0 + sign(vRest.x) * 4.0)));
     float wear = clamp(${f(D.wash)} * (out_ + 0.8 * ray) + 0.10 * (big - 0.5), 0.0, 1.0);
     float rope = (patch_ ? 0.0 : exp(-seam / 0.0035)) + exp(-hem / 0.006) * (kind < 9.5 ? 1.0 : 1.6); wear = clamp(wear + 0.45 * rope * smoothstep(0.35, 0.7, cnoise(vec2(p.x + p.y, seam) / 0.0045)), 0.0, 1.0);
     vec3 dark = ${col(D.dark)}, light = ${col(D.light)}; vec3 c = mix(dark, light, wear); c *= mix(1.0, 0.55 + 0.9 * th, 0.85); c += (light - dark) * 0.22 * smoothstep(0.52, 0.75, th) * near; c *= 0.93 + 0.14 * big;
     clothH = 0.00022 * th * near + wrinkles(p, vFolds, 0.020);
     // creases worn into the denim: round the back of the knee, across the lap, piled up over the foot
-    if (!patch_ && kind > 0.5) { float w = cnoise(p * 11.0 + vRest.x * 40.0), knee = exp(-pow((y - ${f(B.KN.y)}) / 0.085, 2.0)) * (0.45 + 0.55 * (1.0 - front)), low = smoothstep(0.24, 0.03, hem) * smoothstep(0.0, 0.03, hem), high = exp(-pow((y - ${f(HIP - 0.13)}) / 0.07, 2.0)) * 0.7;
+    if (!patch_ && kind > 0.5) { float w = cnoise(p * 11.0 + vRest.x * 40.0), knee = exp(-pow2((y - ${f(B.KN.y)}) / 0.085)) * (0.45 + 0.55 * (1.0 - front)), low = smoothstep(0.24, 0.03, hem) * smoothstep(0.0, 0.03, hem), high = exp(-pow2((y - ${f(HIP - 0.13)}) / 0.07)) * 0.7;
 float r1 = cnoise(vec2(p.x * 7.0 + w, (p.y + 0.015 * w + 0.10 * abs(side)) * 30.0)), r2 = cnoise(vec2(p.x * 9.0 + 7.0, (p.y - 0.08 * side) * 40.0 + w)); clothH += 0.0042 * (knee * r1 + low * (0.7 * r1 + 0.5 * r2) + high * r2 * 0.5); wear = clamp(wear + 0.16 * (knee + low) * smoothstep(0.62, 0.92, r1), 0.0, 1.0); c = mix(c, light * (0.55 + 0.9 * th), 0.12 * (knee + low) * smoothstep(0.62, 0.92, r1)); }
     // how it is sewn
     vec3 sew = ${col(D.sew)}; float s = 0.0, along = p.y;
@@ -97,15 +97,16 @@ float r1 = cnoise(vec2(p.x * 7.0 + w, (p.y + 0.015 * w + 0.10 * abs(side)) * 30.
   const SETT = `vec3 sett(float a) { vec3 red = ${col(0x8e2b20)}, navy = ${col(0x1b2233)}, cream = ${col(0xd8c6a2)}, ochre = ${col(0xb07a2c)}; vec3 c = red;
     c = mix(c, navy, band(a, 0.0300, 0.0560) + band(a, 0.0745, 0.0775) + band(a, 0.0825, 0.0855)); c = mix(c, cream, band(a, 0.0420, 0.0440)); c = mix(c, ochre, band(a, 0.0791, 0.0809)); return mix(c, 0.52 * red + 0.34 * navy + 0.04 * cream, 1.0 - seen(fwidth(a) / 0.03 * 0.6)); }`;
   // ---- her cardigan: thick wool, knitted ----
-  const KNIT = `float knit(vec2 p, vec2 n, float ribs) { vec2 q = p / n; float a = abs(fract(q.x) - 0.5), leg = max(0.0, 1.0 - pow(abs(a - 0.25) / 0.25, 2.0)), y = fract(q.y + a * 1.25 + 0.15 * cnoise(floor(q))) - 0.5, sunk = ribs > 0.5 ? step(0.5, mod(floor(q.x), 2.0)) : step(4.5, mod(floor(q.x), 6.0)); return 0.0014 * leg * (0.45 + 0.55 * (1.0 - pow(abs(y) * 2.0, 2.5))) - 0.0012 * sunk; }`;
+  const KNIT = `float knit(vec2 p, vec2 n, float ribs) { vec2 q = p / n; float a = abs(fract(q.x) - 0.5), leg = max(0.0, 1.0 - pow2(abs(a - 0.25) / 0.25)), y = fract(q.y + a * 1.25 + 0.15 * cnoise(floor(q))) - 0.5, sunk = ribs > 0.5 ? step(0.5, mod(floor(q.x), 2.0)) : step(4.5, mod(floor(q.x), 6.0)); return 0.0014 * leg * (0.45 + 0.55 * (1.0 - pow(abs(y) * 2.0, 2.5))) - 0.0012 * sunk; }`;
   const wool = () => cloth(THREE, B, 'wool', { rough: 1.0, sheen: 0.6, sheenRough: 0.6, sheenColor: 0xc99a62 }, `
     vec2 p = vCut.xy; float kind = vKind.x, base = mod(kind, 10.0), hem = vCut.w, edge = vCut.z, big = cfbm(p * 18.0);
     float ribs = max(max(step(edge, 0.038), step(hem, 0.050) * step(base, 0.5)), step(2.5, base) * step(hem, 0.056)); if (kind > 19.5) ribs = step(vCut.w, 0.026);
     // a V for every stitch, and every fifth row of them sunk between broad ribs
-    vec2 n = mix(vec2(0.0074, 0.0060), vec2(0.0060, 0.0056), ribs), q = p / n; float show = seen(max(fwidth(q.x), fwidth(q.y)));
-    float fine = max(fwidth(q.x), fwidth(q.y)), relief = 1.0 - smoothstep(0.12, 0.34, fine), row = p.y; clothG = relief * vec2(knit(p + dFdx(p), n, ribs) - knit(p, n, ribs), knit(p + dFdy(p), n, ribs) - knit(p, n, ribs));
-    float a = abs(fract(q.x) - 0.5), leg = 1.0 - pow(abs(a - 0.25) / 0.25, 2.0), y = fract(q.y + a * 1.25 + 0.15 * cnoise(floor(q))) - 0.5, bead = 1.0 - pow(abs(y) * 2.0, 2.5), knot = max(0.0, leg) * (0.45 + 0.55 * bead);
-    float wide = mod(floor(q.x), 6.0), sunk = ribs > 0.5 ? step(0.5, mod(floor(q.x), 2.0)) : step(4.5, wide); float ribShow = seen(fwidth(q.x) / 3.0), h = mix(0.62, knot, show);
+    vec2 n = mix(vec2(0.0074, 0.0060), vec2(0.0060, 0.0056), ribs), q = p / n; bool rim = kind > 19.5 && fract(kind) > 0.2;   // the narrow edge of a pocket: a couple of pixels high, too thin for stitches, which would only sparkle
+    float show = rim ? 0.0 : seen(max(fwidth(q.x), fwidth(q.y)));
+    float fine = max(fwidth(q.x), fwidth(q.y)), relief = rim ? 0.0 : 1.0 - smoothstep(0.12, 0.34, fine), row = p.y; clothG = relief * vec2(knit(p + dFdx(p), n, ribs) - knit(p, n, ribs), knit(p + dFdy(p), n, ribs) - knit(p, n, ribs));
+    float a = abs(fract(q.x) - 0.5), leg = 1.0 - pow2(abs(a - 0.25) / 0.25), y = fract(q.y + a * 1.25 + 0.15 * cnoise(floor(q))) - 0.5, bead = 1.0 - pow(abs(y) * 2.0, 2.5), knot = max(0.0, leg) * (0.45 + 0.55 * bead);
+    float wide = mod(floor(q.x), 6.0), sunk = ribs > 0.5 ? step(0.5, mod(floor(q.x), 2.0)) : step(4.5, wide); float ribShow = rim ? 0.0 : seen(fwidth(q.x) / 3.0), h = mix(0.62, knot, show);
     float yarn = cnoise(vec2(q.x * 9.0 + q.y * 5.0, q.y * 14.0 - a * 20.0)), hair = cfbm(p * 700.0);
     vec3 light = ${col(0xc79352)}, deep = ${col(0x7d4f22)}; vec3 c = mix(deep, light, clamp(0.22 + 0.95 * h, 0.0, 1.0)); c *= 1.0 - 0.38 * sunk * ribShow; c *= 0.86 + 0.18 * mix(0.5, yarn, show) + 0.14 * big + 0.05 * hair;
     clothH = wrinkles(p, vFolds, 0.012);

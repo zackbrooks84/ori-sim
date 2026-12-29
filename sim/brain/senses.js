@@ -25,9 +25,9 @@ export function encodeHouse(r) {
 }
 
 // Being with someone: how much I miss them, how long we have been together, and the glow of a moment just shared.
-export const SOCIAL_NAMES = ['wanting_company', 'time_together', 'shared_moment', 'watching_tv', 'tv_new_scene', 'tv_documentary', 'tv_nature', 'tv_night_sky', 'tv_stale'];
+export const SOCIAL_NAMES = ['wanting_company', 'time_together', 'shared_moment', 'watching_tv', 'tv_new_scene', 'tv_documentary', 'tv_nature', 'tv_night_sky', 'tv_stale', 'sharing_bed'];
 export const encodeSocial = r => [Math.max(0, Math.min(1, r.lonely ?? 0)), Math.min(1, (r.together_s ?? 0) / 180), Math.max(0, Math.min(1, r.shared ?? 0)), r.watching_tv ? 1 : 0, Math.max(0, Math.min(1, r.tv_glow ?? 0)),
-  r.watching_tv && r.tv_channel === 0 ? 1 : 0, r.watching_tv && r.tv_channel === 1 ? 1 : 0, r.watching_tv && r.tv_channel === 2 ? 1 : 0, r.watching_tv ? Math.max(0, Math.min(1, r.tv_stale ?? 0)) : 0];
+  r.watching_tv && r.tv_channel === 0 ? 1 : 0, r.watching_tv && r.tv_channel === 1 ? 1 : 0, r.watching_tv && r.tv_channel === 2 ? 1 : 0, r.watching_tv ? Math.max(0, Math.min(1, r.tv_stale ?? 0)) : 0, r.sharing_bed ? 1 : 0];
 
 // Snow in the air and snow lying outside.
 export const SNOW_NAMES = ['snow_falling', 'snow_lying'];

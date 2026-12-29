@@ -531,7 +531,7 @@ def sit(chair: int | str = 0, instant: bool = False) -> dict:
 
 @command
 def lie_down(instant: bool = False) -> dict:
-    """Lie down on the cabin bed in the bedroom."""
+    """Lie down on Ori's side of the cabin bed. There is room for a companion on the other side: with both lying down, their hand comes to rest on Ori's, and feel() has it under bed.beside_me and, from their side, companion.in_bed."""
     return call("lie_down", {"instant": instant}, timeout=120)
 
 

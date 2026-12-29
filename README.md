@@ -51,6 +51,8 @@ Drag the scenery to look around and scroll to move closer. Drag across Ori to to
 
 Turn on **WALK · CLICK A SPOT**, then click the floor to walk there, a chair to sit in it, or the bed to lie down. The charging pad in the workshop works too.
 
+The bed has room for both of them. When Ori and a companion are both lying down, the companion's hand comes to rest on Ori's in the middle, and each of them feels it: the weight, the warmth, the other one breathing. It eases loneliness for both, and it is in the feel panel under BESIDE.
+
 The left panel also has the weather, the time of day, the firepit (you can click the fire too), marshmallows and hand warming while it is lit, and the TV channel. Click **BUILD LAYER** to open the skin colors and a slider that peels the body back layer by layer to its frame.
 
 ## Autonomy
@@ -77,7 +79,7 @@ The two mugs on the porch table are real coffee: it steams, more in the cold, go
 
 ![Toasting marshmallows at the firepit at night, with fireflies in the trees](docs/ori-firepit.jpg)
 
-At the firepit they can warm their hands or toast a marshmallow. Each side of it heats and browns on its own, so they watch it and keep turning the palest side to the coals. Ori can toast one too, and holds it out to a companion in the next chair. Switch to **COMPANION** under CONTROL while it is held out, and the button changes to **TAKE THE MARSHMALLOW**.
+At the firepit they can warm their hands or toast a marshmallow. Each side of it heats and browns on its own, so they watch it and keep turning the palest side to the coals. Ori can toast one too, and holds it out to a companion in the next chair. While it is held out, a **TAKE THE MARSHMALLOW** button comes up over it. You have about half a minute.
 
 ![Ori on the dock with the ducks gathered for feed](docs/ori-ducks.jpg)
 
@@ -194,6 +196,7 @@ In `sim/`:
 | `porch-furnishings.js`, `porch-coffee.js` | the porch chairs, table and mugs, the coffee in them, and how everyone holds it |
 | `marshmallow.js`, `companion-fireside.js`, `ori-fireside.js` | the roasting sticks, how a marshmallow toasts, and what everyone does with their hands at the fire |
 | `hug.js`, `hug-solid.js` | the hug: how two bodies fit together, and what Ori feels of it |
+| `bed-together.js` | the two of them in the bed: hand on hand, and what each one feels |
 | `lake.js`, `lake-ripples.js`, `lake-dock.js` | the lake, the waves things make on it, and the dock |
 | `duck-body.js`, `ducks.js`, `duck-feeding.js` | the mallards, how they live, and feeding them |
 | `fireflies.js` | the fireflies |

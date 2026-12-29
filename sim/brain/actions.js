@@ -33,7 +33,7 @@ export const ACTION_NAMES = ACTIONS.map(a => a.name);
 
 const ROOM_OF_PLACE = { 'living room': 'living room', kitchen: 'kitchen', bedroom: 'bedroom', workshop: 'workshop', porch: 'porch', clearing: 'outside' };
 
-// ctx: { cabin, room, seatKey, lying, onDock, companionVisible, companionSeatKey, companionLying }
+// ctx: { cabin, room, seatKey, lying, onDock, companionVisible, companionSeatKey }
 export function actionMask(ctx) {
   return ACTIONS.map(a => {
     switch (a.kind) {
@@ -46,7 +46,7 @@ export function actionMask(ctx) {
         return ROOM_OF_PLACE[a.to] !== ctx.room || ctx.sitting || ctx.lying;
       case 'sit':
         return ctx.cabin && ctx.seatKey !== a.chair && ctx.companionSeatKey !== a.chair;
-      case 'lie': return ctx.cabin && !ctx.lying && !ctx.companionLying;
+      case 'lie': return ctx.cabin && !ctx.lying;
       case 'companion': return !!ctx.companionVisible && !ctx.companionNear;
       case 'channel': return !!ctx.watchingTV;
       case 'fire': return !!ctx.atFire && (a.what !== 'toast' || !!ctx.marshmallow);

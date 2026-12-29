@@ -242,6 +242,7 @@ import { dressTurf, meadowBlades, thinMeadow, wildflowerGeometry, wildflowerMate
 import { atSkyDepth, createMoon } from './moon.js';
 import { createFireflies } from './fireflies.js';
 import { createStillPieces } from './still-pieces.js';
+import { createBedTogether } from './bed-together.js';
 import { buildLake, lakeShore, lakeSolids, lakesidePlace } from './lake.js';
 import { PIER, buildPier, clearForPier, onPier, openForPier, pierLift, pierSnow, pierSolids } from './lake-dock.js';
 import { createDucks } from './ducks.js';
@@ -1211,7 +1212,8 @@ function stepSun(dt) {
   if (SUN.beam) SUN.beam.visible = false;    
   stepPorch(dt);
   
-  const shKey = `${S.pos.x.toFixed(3)},${S.pos.z.toFixed(3)},${S.heading.toFixed(2)},${S.phase.toFixed(2)},${S.crouch.toFixed(2)},${SIT.k.toFixed(2)},${LIE.k.toFixed(2)},${(SUN.elevation ?? 0).toFixed(1)},${(SUN.from ?? 0).toFixed(1)},${(NIGHT.k ?? 0).toFixed(2)},${PORCH.on ? 1 : 0}`;
+  const shKey = `${S.pos.x.toFixed(3)},${S.pos.z.toFixed(3)},${S.heading.toFixed(2)},${S.phase.toFixed(2)},${S.crouch.toFixed(2)},${SIT.k.toFixed(2)},${LIE.k.toFixed(2)},${(SUN.elevation ?? 0).toFixed(1)},${(SUN.from ?? 0).toFixed(1)},${(NIGHT.k ?? 0).toFixed(2)},${PORCH.on ? 1 : 0}`
+    + (COMPANION?.visible && COMPANION.api ? `,${COMPANION.gender},${COMPANION.api.CLOTH?.asleep ? 'still' : S.time}` : '');      // a companion on the move takes their shadow along; left behind, it crawls over their own clothes
   if (shKey !== FOREST._shKey || (FOREST._shWarmup || 0) < 6) {
     FOREST._shKey = shKey;
     FOREST._shWarmup = (FOREST._shWarmup || 0) + 1;
@@ -2663,7 +2665,7 @@ function stepHugBtn() {
 // The same for places: point at the firepit, the ducks or their pail, or the television, and what can be done there comes up over it.
 // Each one is the button from the panel, so whoever is being controlled does it.
 const SPOTB = { box: document.getElementById('spotBtns'), over: null, until: 0, on: false };
-const SPOT_ASK = { light: ['firepitBtn'], fire: ['toastBtn', 'warmBtn'], ducks: ['ducksBtn'], coffee: ['coffeeBtn'], tv: ['tvChBtn'] };
+const SPOT_ASK = { take: ['toastBtn'], light: ['firepitBtn'], fire: ['toastBtn', 'warmBtn'], ducks: ['ducksBtn'], coffee: ['coffeeBtn'], tv: ['tvChBtn'] };
 function spotUnder(cx, cy, nearer) {
   if (!cabinOn()) return null; const r = renderer.domElement.getBoundingClientRect(); SPOTB.ray ||= new THREE.Raycaster(); SPOTB.ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), camera);
   const ray = SPOTB.ray.ray, from = ray.origin, seen = (at, max) => { const d = at.distanceTo(from); return d < max && d < nearer && !hiddenBehind(from, at); };
@@ -2679,9 +2681,12 @@ function spotUnder(cx, cy, nearer) {
   return null;
 }
 function stepSpotBtns() {
-  const B = SPOTB, box = B.box, s = B.over; if (!box) return; const shut = () => { if (!box.hidden) box.hidden = true; B.over = null; B.on = false; };
+  const B = SPOTB, box = B.box; if (!box) return;
+  // a marshmallow being held out says so by itself, for as long as it is there to take
+  const held = cabinOn() && !COMPANION.kitchen?.busy && offerNow(); if (held) { B.over = { what: 'take', at: held.set.mallow.mesh.getWorldPosition(V(0, 0, 0)).add(V(0, 0.16, 0)) }; B.until = performance.now() + 200; } else if (B.over?.what === 'take') { B.until = 0; B.on = false; }
+  const s = B.over; const shut = () => { if (!box.hidden) box.hidden = true; B.over = null; B.on = false; };
   if (!s || !cabinOn() || performance.now() >= B.until && !B.on) return shut();
-  let any = 0; SPOT_ASK[s.what].forEach((id, i) => { const from = document.getElementById(id), b = box.children[i], ok = !from.hidden && !from.disabled, text = s.what === 'tv' ? 'CHANGE THE CHANNEL' : s.what === 'light' ? 'LIGHT THE FIRE' : from.textContent; b.hidden = !ok; if (ok) any++; if (b.textContent !== text) b.textContent = text; const tip = s.what === 'tv' ? 'Now showing: ' + from.textContent.replace(/^TV · /, '').toLowerCase() : s.what === 'light' ? 'Lights the firepit' : s.what === 'coffee' ? coffeeTip() : (controlIsCompanion() ? 'The companion' : 'Ori') + (i ? ' holds both hands out to the fire' : s.what === 'fire' ? ' takes a chair and toasts one' : ' walks out on the dock and throws them feed'); if (b.title !== named(tip)) b.title = named(tip); });
+  let any = 0; SPOT_ASK[s.what].forEach((id, i) => { const from = document.getElementById(id), b = box.children[i], ok = !from.hidden && !from.disabled, text = s.what === 'tv' ? 'CHANGE THE CHANNEL' : s.what === 'light' ? 'LIGHT THE FIRE' : from.textContent; b.hidden = !ok; if (ok) any++; if (b.textContent !== text) b.textContent = text; const tip = s.what === 'tv' ? 'Now showing: ' + from.textContent.replace(/^TV · /, '').toLowerCase() : s.what === 'light' ? 'Lights the firepit' : s.what === 'coffee' ? coffeeTip() : s.what === 'take' ? 'The companion takes it off the stick and eats it' : (controlIsCompanion() ? 'The companion' : 'Ori') + (i ? ' holds both hands out to the fire' : s.what === 'fire' ? ' takes a chair and toasts one' : ' walks out on the dock and throws them feed'); if (b.title !== named(tip)) b.title = named(tip); });
   for (let i = SPOT_ASK[s.what].length; i < box.children.length; i++) box.children[i].hidden = true; if (!any) return shut();
   if (B.on) { box.hidden = false; return; }
   const p = V(0, 0, 0).copy(s.at); if (s.duck) p.set(FOREST.center.x + s.duck.x, (s.duck.y || 0) + 0.62, FOREST.center.z + s.duck.z); p.project(camera); box.hidden = p.z > 1; if (box.hidden) return;
@@ -2739,12 +2744,12 @@ const fireCtx = key => { const s = cabinOn() && PIT.k > 0.5 && PORCH.roast?.sets
 // the marshmallow I am holding out, if the companion is in a chair next to me to take it
 const offerNow = () => { const o = ORI_FIRE?.offer, n = COMPANION.pose === 'sit' && /^firepit (\d)/.exec(COMPANION.seatKey || ''); return o && n && Math.abs(n[1] - o.set.i - 1) === 1 ? o : null; };
 function syncFireBtns() {
-  const near = cabinOn() && PIT.lit, comp = controlIsCompanion(), hand = comp && !!offerNow(), toast = document.getElementById('toastBtn'), warm = document.getElementById('warmBtn'); if (!toast) return;
-  const busy = comp ? COMPANION.kitchen?.busy : ORI_FIRE?.busy, text = hand && !busy ? 'TAKE THE MARSHMALLOW' : 'TOAST A MARSHMALLOW'; toast.hidden = warm.hidden = !near; toast.disabled = warm.disabled = !!busy; if (toast.textContent !== text) toast.textContent = text;
+  const near = cabinOn() && PIT.lit, comp = controlIsCompanion(), hand = !!offerNow(), toast = document.getElementById('toastBtn'), warm = document.getElementById('warmBtn'); if (!toast) return;
+  const busy = comp || hand ? COMPANION.kitchen?.busy : ORI_FIRE?.busy, text = hand && !busy ? 'TAKE THE MARSHMALLOW' : 'TOAST A MARSHMALLOW'; toast.hidden = warm.hidden = !near; toast.disabled = warm.disabled = !!busy; if (toast.textContent !== text) toast.textContent = text;
 }
 function firesideDo(what) {
-  if (!controlIsCompanion()) return run(what === 'warm' ? 'warm_hands' : 'toast_marshmallow', {});
-  const o = offerNow(); return what === 'toast' && o ? COMPANION.fireside('accept', { set: o.set }) : COMPANION.fireside(what);
+  const o = offerNow(); if (what === 'toast' && o) return COMPANION.fireside('accept', { set: o.set });      // whoever is being controlled, it is there for the companion to take
+  return controlIsCompanion() ? COMPANION.fireside(what) : run(what === 'warm' ? 'warm_hands' : 'toast_marshmallow', {});
 }
 // Fireflies on warm, dry nights. Now and then one comes down on the back of my hand when I have been still a while.
 const FLIES = { f: null, still: 0, was: new THREE.Vector3() };
@@ -6150,6 +6155,7 @@ function sense(time = S.time) {
     pose: COMPANION.pose,
     where: named(COMPANION.where),
     distance_m: +Math.hypot(COMPANION.root.position.x - S.pos.x, COMPANION.root.position.z - S.pos.z).toFixed(2),
+    ...(COMPANION.together?.reading ? { in_bed: COMPANION.together.reading.companion } : {}),      // what they feel, lying there
   } : null;
   FEEL.now = { body: 'robot', hands, feet: feetR, skin, inner_ear: ear, effort, ...extras, ...(chargingR ? { charging: chargingR } : {}), ...(idleNetR ? { idle_net: idleNetR } : {}), ...(compR ? { companion: compR } : {}), ...(hugR ? { hug: hugR } : {}), ...(coffeeR ? { coffee: coffeeR } : {}), ...(stTouch ? { surface_touch: stTouch } : {}), ...(recentEvents.length ? { just_now: recentEvents } : {}), ...(bedR?.lying ? { bed: bedR } : {}) };
   const fsum = h => Object.values(h.fingers_N).reduce((a, b) => a + b, 0);
@@ -6252,10 +6258,10 @@ feelFold(KEPT.getItem('ori_pub_feelmon_min') === '1');
 let feelMoreT = 0, feelMoreHtml = '';
 // The panel is a fixed list: one line per kind of reading, always in the same place, so nothing moves while
 // you read. Click a line to read that reading in full in the box underneath.
-const FEEL_ROWS = ['WHERE I AM', 'AIR', 'MY SKIN', 'THE FIRE', 'RAIN', 'UNDER MY FEET', 'CHARGING DOCK', 'SITTING', 'LYING ON BED', 'THE HUG', 'THE COFFEE', 'TOUCHING ME', 'MY HANDS', 'I HEAR', 'BODY', 'BREATHING', 'PROPRIOCEPTION', 'THERMAL CORE', 'AIRFLOW', 'COMPANION'];
+const FEEL_ROWS = ['WHERE I AM', 'AIR', 'MY SKIN', 'THE FIRE', 'RAIN', 'UNDER MY FEET', 'CHARGING DOCK', 'SITTING', 'LYING ON BED', 'BESIDE ME', 'THE HUG', 'THE COFFEE', 'TOUCHING ME', 'MY HANDS', 'I HEAR', 'BODY', 'BREATHING', 'PROPRIOCEPTION', 'THERMAL CORE', 'AIRFLOW', 'COMPANION'];
 // the mind (while autonomy is on) and the list of what just happened have their own fixed blocks, not rows
 const FEEL_BLOCKS = { 'HOW IT FEELS': 'words', 'IDLE NET': 'mind', 'HUG FELT': 'hug', 'JUST NOW': 'events' };
-const FEEL_SHORT = { 'THE HUG': 'HUG', 'THE COFFEE': 'COFFEE', 'WHERE I AM': 'WHERE', 'MY SKIN': 'SKIN', 'THE FIRE': 'FIRE', 'CHARGING DOCK': 'CHARGE', 'LYING ON BED': 'BED', 'TOUCHING ME': 'TOUCH', 'MY HANDS': 'HANDS', 'I HEAR': 'HEAR', 'BREATHING': 'BREATH', 'PROPRIOCEPTION': 'POSTURE', 'THERMAL CORE': 'CORE', 'RAIN': 'WEATHER', 'IDLE NET': 'MIND', 'COMPANION': 'FRIEND', 'JUST NOW': 'EVENTS' };
+const FEEL_SHORT = { 'THE HUG': 'HUG', 'THE COFFEE': 'COFFEE', 'WHERE I AM': 'WHERE', 'MY SKIN': 'SKIN', 'THE FIRE': 'FIRE', 'CHARGING DOCK': 'CHARGE', 'LYING ON BED': 'BED', 'BESIDE ME': 'BESIDE', 'TOUCHING ME': 'TOUCH', 'MY HANDS': 'HANDS', 'I HEAR': 'HEAR', 'BREATHING': 'BREATH', 'PROPRIOCEPTION': 'POSTURE', 'THERMAL CORE': 'CORE', 'RAIN': 'WEATHER', 'IDLE NET': 'MIND', 'COMPANION': 'FRIEND', 'JUST NOW': 'EVENTS' };
 const FEEL_UI = { rows: new Map(), sel: null, list: null, detail: null, mind: null, events: null, detailHtml: null, mindHtml: null, eventsHtml: null };
 function feelRow(k) {
   const U = FEEL_UI;
@@ -6330,6 +6336,8 @@ function drawFeelMore(R) {
       kv('comforter', `${bed.comforter.texture} · ${F(bed.comforter.temp_c)} (${bed.comforter.feels})`),
       kv('pillow', `${bed.pillow.texture} · ${F(bed.pillow.temp_c)} (${bed.pillow.feels})`),
     ]);
+    if (bed?.lying && bed.beside_me) { const b = bed.beside_me, h = b.hand, t = COMPANION.together?.reading?.companion;
+      sec('BESIDE ME', [`<span class="w">${esc(b.who)}</span>, ${esc(b.where)}`, b.their_breathing ? kv('their breath', b.their_breathing) : null, h ? kv('their hand on mine', `${h.force_N} N over ${h.area_cm2} cm² · ${F(h.their_skin_c)}`) : null, t ? kv('they feel', esc(t.hand ? t.hand.feels : t.feels)) : null]); }
     if (R.hug) { const h = R.hug, on = h.touching.length > 0, top = h.touching.filter(t => !/palm|finger|thumb/.test(t.where)), kept = h.still_warm.slice(0, 5).map(w => esc(w.where) + ' ' + F(w.temp_c)).join(', ');
       sec('THE HUG', on ? [`<span class="w">${esc(h.pressure)}</span>`, `${h.total_N.toFixed(0)} N over ${h.area_cm2} cm²`, top[0] ? `most on my ${esc(top[0].where).replace(/^(middle|small) of my /, '')}` : null] : [`<span class="w">still warm</span> ${kept}`]);
       if (on) sec('HUG FELT', [`<span class="w">${esc(h.pressure)}</span> · ${h.total_N.toFixed(0)} N over ${h.area_cm2} cm²${h.their_breathing ? ` · <span class="q">their breath</span> <span class="d">${h.their_breathing.now}</span>, ${h.their_breathing.swing_N.toFixed(0)} N` : ''}`,
@@ -6532,9 +6540,9 @@ const BED_THERM = {
 
  
 const LIE = { k: 0, kT: 0, on: false, bedPos: null, yaw: 0, standPos: null, sink: 0, sinkV: 0, pillowSink: 0, mattress: null, quilt: null, pillow: null, topY: 0.78 };
+const inBedToo = () => !!COMPANION?.visible && COMPANION.pose === 'lie';
 async function lieDown({ instant = false } = {}) {
   if (LIE.on) return standUpFromBed();
-  if (COMPANION?.visible && COMPANION.pose === 'lie') return oriToDock('the companion is in the bed, so I go to my charging dock instead');
   await cabinFirst();
   SIT.kT = 0; SIT.k = 0; SIT.chair = null;
   for (const k of Object.keys(REACH)) delete REACH[k];
@@ -6545,12 +6553,10 @@ async function lieDown({ instant = false } = {}) {
   if (!mattress) throw new Error('Cabin mattress not found.');
   mattress.updateWorldMatrix(true, false);
   const quilt = bed.getObjectByName('Spread star quilt');
-  const pillow = bed.getObjectByName('Ticking pillow');
-  const top = mattress.localToWorld(V(0, 0.15, 0));
-  const along = V(0, 0, 1).transformDirection(mattress.matrixWorld).normalize();
+  const { top, along, stand } = bedSpots(BED_SIDE.ori), pillows = [];
+  bed.traverse(o => { if (o.name === 'Ticking pillow') pillows.push(o); });
+  const offOf = o => o.getWorldPosition(V(0, 0, 0)).setY(top.y).sub(top).cross(along).length(), pillow = pillows.sort((a, b) => offOf(a) - offOf(b))[0];      // the one on my side
   const yaw = Math.atan2(along.x, along.z) + Math.PI;
-  const stand = mattress.localToWorld(V(1.26, 0, -0.55));
-  
   const footPos = top.clone().addScaledVector(along, -0.92);
   footPos.y = top.y + 0.108;
   LIE.bedPos = footPos;
@@ -6566,7 +6572,7 @@ async function lieDown({ instant = false } = {}) {
   LIE.k = instant ? 1 : 0.08;
   // the camera stays in whatever mode the person chose (follow, side, free...)
   cabinRoomButtons();
-  felt('I lie back on the quilted comforter: soft cotton giving under my weight, pillow cradling my head');
+  felt('I lie back on the quilted comforter: soft cotton giving under my weight, pillow cradling my head' + (inBedToo() ? ', the companion in the bed beside me' : ''));
   event('lying down on the bed');
   const lb = document.getElementById('lieBtn');
   if (lb) { lb.classList.add('on'); lb.textContent = 'GET UP · BED'; }
@@ -6637,6 +6643,7 @@ function bedReading() {
   return {
     lying: LIE.k > 0.92 ? true : 'settling',
     in: 'bedroom',
+    ...(inBedToo() ? { beside_me: COMPANION.together?.reading?.ori ?? { who: 'the companion', where: 'on the other side of the bed' } } : {}),
     feels: LIE.k > 0.92 ? (sinkMM < 5 ? `Lying back, the mattress just starting to give under me, ${warmth(qC)}.` : `Lying back on the bed, the whole length of me held: the mattress sunk ${sinkMM} mm under my hips, my head ${pilMM} mm into the pillow, ${warmth(qC)}.`) : 'settling down onto the bed, the mattress starting to give under me',
     weight_supported_N: totalN,
     mattress_sink_mm: sinkMM,
@@ -6675,7 +6682,7 @@ function applyLiePose(dt) {
     r.hip.rotation.set(0.03 * k, 0, s * 0.05 * k);
     r.knee.rotation.set(0.03 * k, 0, 0);
     r.ankle.rotation.set(0.32 * k, 0, 0);
-    r.sh.rotation.set(0.04 * k, 0, s * 0.22 * k);
+    r.sh.rotation.set(0.04 * k, 0, s * (0.09 + (t === 'R' ? 0.07 * (COMPANION?.together?.near ?? 0) : 0)) * k);      // arms close in: the bed sleeps two, and the near hand comes to the middle
     r.el.rotation.set(-0.03 * k, 0, 0);
     r.wr.rotation.set(0.06 * k, 0, 0);
     FING[t].forearmTarget = -88 * k;
@@ -6828,7 +6835,7 @@ function lookAround() {
   if (here) {
     const seat = SIT.kT > 0.5 ? SIT.chair?.key : null, at = (x, z) => [FOREST.center.x + x, FOREST.center.z + PORCH.oz + z];
     for (const q of sitChairs()) if (q.key !== seat) add('seat: ' + q.key, ...at(q.x, q.z), { free: !(who && COMPANION.seatKey === q.key) });
-    if (CABIN.bed && !LIE.on) { const p = CABIN.bed.getWorldPosition(V(0, 0, 0)); add('bed', p.x, p.z, { free: COMPANION.pose !== 'lie' || !who }); }
+    if (CABIN.bed && !LIE.on) { const p = CABIN.bed.getWorldPosition(V(0, 0, 0)); add('bed', p.x, p.z, { free: true }); }
     for (const m of PORCH.coffee?.mugs || []) if (!m.by) { const p = m.g.getWorldPosition(V(0, 0, 0)); add('mug of coffee', p.x, p.z, { by_the_seat: m.key, coffee_c: +m.c.toFixed(0), full_pct: Math.round(100 * m.full) }); }
     const tv = tvScreenWorld(); if (tv) add('television', tv.x, tv.z, { channel: tvNow() });
     add('firepit', FOREST.center.x + FIREPIT.x, FOREST.center.z + FIREPIT.z, { lit: PIT.lit });
@@ -7860,29 +7867,21 @@ function companionGridRoute(from, to, pad) {
   }
   return path;
 }
-function bedSpots() {
+// The bed sleeps two, each on their own side of it: Ori on one (1), the companion on the other (-1).
+const BED_SIDE = { ori: 1, companion: -1 }, BED_OFF = 0.38;
+function bedSpots(side) {
   const bed = cabinOn() ? CABIN.bed : null, mattress = bed?.getObjectByName('CabinMattress');
   if (!mattress) return null;
   mattress.updateWorldMatrix(true, false);
-  const top = mattress.localToWorld(V(0, 0.15, 0)), along = V(0, 0, 1).transformDirection(mattress.matrixWorld).normalize();
-  const out = V(1, 0, 0).transformDirection(mattress.matrixWorld);
-  return { top, along, stand: mattress.localToWorld(V(1.26, 0, -0.55)), shoes: mattress.localToWorld(V(1.02, 0, 0.05)), shoesYaw: Math.atan2(out.x, out.z) };
-}
-async function oriToDock(why) {
-  const st = CABIN.bath; if (!st) return { went_to: null };
-  if (LIE.on || LIE.k > 0.05) await standUpFromBed();
-  if (SIT.kT || SIT.k > 0.02) await standUp();
-  felt(why);
-  await cabinGo('workshop');
-  const wp = st.localToWorld(V(dock.x, 0, dock.z));
-  await commands.go_to({ x_m: wp.x, z_m: wp.z, speed: 0.75 });
-  return { went_to: 'charging dock', on_dock: DOCK_STATE.on, state: state() };
+  const top = mattress.localToWorld(V(BED_OFF * side, 0.15, 0)), along = V(0, 0, 1).transformDirection(mattress.matrixWorld).normalize();
+  const out = V(side, 0, 0).transformDirection(mattress.matrixWorld);
+  return { top, along, stand: mattress.localToWorld(V(1.26 * side, 0, -0.55)), shoes: mattress.localToWorld(V(1.02 * side, 0, 0.05)), shoesYaw: Math.atan2(out.x, out.z) };
 }
 // getting up puts the companion in front of the seat, not inside it
 function companionLeaveSeat() {
   COMPANION.kitchen?.cancel();
   if (COMPANION.pose === 'lie' && COMPANION.api) {
-    const b = bedSpots(), x = b ? b.stand.x : COMPANION.root.position.x + 1, z = b ? b.stand.z : COMPANION.root.position.z;
+    const b = bedSpots(BED_SIDE.companion), x = b ? b.stand.x : COMPANION.root.position.x + 1, z = b ? b.stand.z : COMPANION.root.position.z;
     COMPANION.api.setPose('NEUTRAL'); COMPANION.api.snap();
     COMPANION.root.position.set(x, groundY(x, z), z); COMPANION.root.rotation.set(0, b ? Math.atan2(b.along.x, b.along.z) : 0, 0);
     COMPANION.api.frame(0);
@@ -8040,6 +8039,11 @@ const SOCIAL={together:0,glow:0,nextT:0,lines:[
   'a small laugh between us, warm in my chest',
   'we talk a little about nothing much, and it feels like company',
   'the companion glances over and I feel seen, not alone in the room',
+],inBed:[
+  'we lie side by side without a word, and it is good not to be alone in here',
+  'the bed is warmer with someone else in it',
+  'I listen to them breathe beside me, slow and even',
+  'we talk quietly up at the ceiling, about nothing much',
 ]};
 window._stepSocial=dt=>{
   const S2=SOCIAL,c=COMPANION;
@@ -8057,7 +8061,7 @@ window._stepSocial=dt=>{
   IDLE_NET.lonely=Math.max(0,IDLE_NET.lonely-.12);COMP_NET.lonely=Math.max(0,COMP_NET.lonely-.12);
   try{mind.boredom=Math.max(0,(mind.boredom||0)-.1);COMP_NET.mind.boredom=Math.max(0,(COMP_NET.mind.boredom||0)-.1);}catch{}
   if(c.pose==='stand')c.root.rotation.set(0,Math.atan2(S.pos.x-p.x,S.pos.z-p.z),0);
-  felt(S2.lines[Math.floor(Math.random()*S2.lines.length)]);
+  const say=c.together?.reading?S2.inBed:S2.lines;felt(say[Math.floor(Math.random()*say.length)]);
   COMP_NET.lastMoment=now;
 };
 // Watching the television: whoever is sitting in a seat that faces it is watching. Each new part of a programme is
@@ -8251,7 +8255,7 @@ function readIdle(){
       hands_N:['left','right'].reduce((a,k)=>{const h=FEEL.now?.hands?.[k];return a+(h?(+h.palm_N||0)+Object.values(h.fingers_N||{}).reduce((x,y)=>x+(+y||0),0):0);},0),
       fire_m:f};
   }catch{}
-  return {ducks_near:cabinOn()&&pierHas(S.pos)&&!!PORCH.ducks?.near(PIER.spot[0],PIER.end[3]+1),watching_tv:TV_WATCH.ori,tv_glow:TV_WATCH.oriGlow,tv_channel:globalThis.cabinTVShow?.channel,tv_stale:TV_WATCH.stale.ori,lonely:IDLE_NET.lonely||0,together_s:SOCIAL.together,shared:SOCIAL.glow,house,room,sector:room==='outside'?sector(localGround(S.pos)):null,ground:room==='outside'?groundOf(S.pos):null,x:S.pos.x,z:S.pos.z,companion,night:NIGHT.k,
+  return {ducks_near:cabinOn()&&pierHas(S.pos)&&!!PORCH.ducks?.near(PIER.spot[0],PIER.end[3]+1),watching_tv:TV_WATCH.ori,tv_glow:TV_WATCH.oriGlow,tv_channel:globalThis.cabinTVShow?.channel,tv_stale:TV_WATCH.stale.ori,lonely:IDLE_NET.lonely||0,together_s:SOCIAL.together,shared:SOCIAL.glow,sharing_bed:LIE.on&&inBedToo(),house,room,sector:room==='outside'?sector(localGround(S.pos)):null,ground:room==='outside'?groundOf(S.pos):null,x:S.pos.x,z:S.pos.z,companion,night:NIGHT.k,
     skin_mean_c:temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:34.5,
     skin_spread_c:temps.length?Math.max(...temps)-Math.min(...temps):0,
     air_c:sun?.air_here_c,fire_W_m2:sun?.fire?.strongest_W_m2,
@@ -8314,7 +8318,7 @@ async function idleAct(a,active){
   }
   if(a.kind==='lie'){
     await cabinGo('bedroom',active,true);
-    if(active()&&cabinWhere()==='bedroom'&&!(COMPANION.visible&&COMPANION.pose==='lie'))return lieDown();
+    if(active()&&cabinWhere()==='bedroom')return lieDown();
     return;
   }
   if(a.kind==='companion'){
@@ -8388,7 +8392,7 @@ window._stepIdleNet=dt=>{
   try{
     const r=readIdle(),decision=mind.decide(r,{grounds:cabinOn(),cabin:cabinOn(),room:r.room,sitting:r.sitting,
       seatKey:SIT.chair?.key,...fireCtx(SIT.kT>.5?SIT.chair?.key:null),...coffeeCtx(SIT.kT>.5?SIT.chair?.key:null),lying:r.lying,onDock:r.on_dock,onPier:cabinOn()&&pierHas(S.pos),watchingTV:TV_WATCH.ori,companionVisible:!!r.companion,
-      companionSeatKey:r.companion&&COMPANION.seatKey,companionLying:r.companion?.pose==='lie',companionBusy:!!COMPANION.kitchen?.busy},Date.now()/1000);
+      companionSeatKey:r.companion&&COMPANION.seatKey,companionBusy:!!COMPANION.kitchen?.busy},Date.now()/1000);
     a=decision.action;n.h=mind.net.ctx;n.lastAction=a.name;n.lastConf=Math.round(decision.prob*100);
     n.topDrive=decision.needs;
     statusLine.textContent=a.name+' · '+decision.needs+' · '+mind.net.updates+ (mind.net.updates===1?' learned outcome':' learned outcomes');
@@ -8763,8 +8767,26 @@ window.sim.companion = COMPANION;
     w.at.copy(w.fire ? FIRE._v.set(FOREST.center.x + FIREPIT.x, 0.55 + 0.3 * PIT.k, FOREST.center.z + FIREPIT.z) : w.ori);
     A.headToward(w.at);
   };
+  // lying down, both palms rest flat on the quilt beside them. Worked out once for each body, then kept
+  const LIE_FIT = {};
+  function layPalms(b) {
+    const A = COMPANION.api, R = COMPANION.root, arms = ['L', 'R'].flatMap(t => ['sh' + t, 'el' + t, 'wr' + t]);
+    if (!LIE_FIT[COMPANION.gender]) {
+      const kept = JSON.parse(JSON.stringify(A.now)), quilt = [], bone = n => A.bones[n].getWorldPosition(V(0, 0, 0)), foot = b.along.clone().negate(), down = V(0, -1, 0);
+      CABIN.bed.traverse(o => { if (o.name === 'Spread star quilt') quilt.push(o); }); quilt.forEach(o => o.updateWorldMatrix(true, false)); R.updateMatrixWorld(true); A.applyPose(0);
+      for (const t of ['L', 'R']) {
+        const at = A.palm(t).p; let lift = 0.022;
+        const lay = () => jointSolve(A, R, [['sh' + t, 0], ['sh' + t, 1], ['sh' + t, 2], ['el' + t, 0], ['el' + t, 1], ['wr' + t, 0], ['wr' + t, 2]], () => { const h = A.palm(t), f = bone('middle_mcp' + t).sub(bone('wr' + t)).normalize();
+          return [h.p.x - at.x, h.p.y - (b.top.y + lift), 0.5 * (h.p.z - at.z), 0.12 * (h.n.x - down.x), 0.12 * (h.n.y - down.y), 0.12 * (h.n.z - down.z), 0.04 * (f.x - foot.x), 0.04 * (f.y - foot.y), 0.04 * (f.z - foot.z)]; }, 40, 2e-7);
+        lay(); for (let i = 0; i < 5; i++) { const g = seenGap(quilt, A.skinPoints(new RegExp('^(wr|little|ring|middle|index)\\w*' + t + '$'), 2), 4); if (g > 0.4 || Math.abs(g + 0.002) < 0.0015) break; lift -= g + 0.002; lay(); }
+      }
+      LIE_FIT[COMPANION.gender] = Object.fromEntries(arms.map(j => [j, [...A.want[j]]]));
+      A.now.root = { ...kept.root }; for (const j in kept) if (j !== 'root') A.now[j] = [...kept[j]];
+    }
+    const fit = LIE_FIT[COMPANION.gender]; for (const j of arms) A.want[j] = [...fit[j]];
+  }
   function lieCompanionInBed() {
-    const b = bedSpots();
+    const b = bedSpots(BED_SIDE.companion);
     if (!COMPANION.api || !b) return false;
     COMPANION.kitchen?.cancel();
     COMPANION.route = null; compKeyWalkEnd(); compKeyBackEnd();
@@ -8773,12 +8795,24 @@ window.sim.companion = COMPANION;
     COMPANION.root.position.set(hip.x, 0, hip.z);
     COMPANION.root.rotation.set(0, Math.atan2(-b.along.x, -b.along.z), 0);
     COMPANION.api.lieIn({ hipY: b.top.y + 0.129, shoes: { x: b.shoes.x, y: groundY(b.shoes.x, b.shoes.z), z: b.shoes.z, yaw: b.shoesYaw } });
+    try { layPalms(b); } catch (e) { console.warn('hands on the bed', e); }
     COMPANION.pose = 'lie'; COMPANION.where = 'lying in the bed'; COMPANION.seatKey = null;
     felt('the companion lies back in the bed, head on the pillow');
-    if (LIE.on || LIE.k > 0.05) oriToDock('the companion has the bed now: I get up and go to my charging dock').catch(e => log('dock: ' + e.message));
+    if (LIE.on) felt('the companion lies down beside me, on the other side of the bed');
     return true;
   }
   COMPANION.lieInBed = lieCompanionInBed;
+  // both in the bed: their hands meet in the middle, and each of them feels it
+  COMPANION.together = createBedTogether({ THREE, solid: oriSolid, solve: jointSolve, tactile: OriTactile, felt,
+    companion: () => inBedToo() && COMPANION.api ? { api: COMPANION.api, root: COMPANION.root, gender: COMPANION.gender } : null,
+    oriLies: () => LIE.on && LIE.k > 0.97,
+    oriHand: () => { const g = palmGroup('R'), wr = rig.R.wr.getWorldPosition(V(0, 0, 0)), q = g.getWorldQuaternion(new THREE.Quaternion());
+      return { pad: g.localToWorld(palmPadLocal('R')), back: V(rig.R.s, 0, 0).applyQuaternion(q), along: FING.R.list[1].chain[0].getWorldPosition(V(0, 0, 0)).sub(wr).normalize() }; },
+    oriHandC: () => FEEL.now?.hands?.left?.pad_temp_c ?? null, oriBreath: () => BREATH.phase < 0.4 ? 'in' : 'out',
+    // settling in beside each other takes a minute or so before either mind thinks about what to do next
+    settle: until => { for (const n of [IDLE_NET, COMP_NET]) n.nextThinkT = Math.max(n.nextThinkT || 0, until); },
+    // company, for both minds: it eases twice as fast beside each other as just being near, and faster again hand on hand
+    together: (dt, hands) => { const ease = dt / (hands ? 60 : 180); IDLE_NET.lonely = Math.max(0, (IDLE_NET.lonely || 0) - ease); COMP_NET.lonely = Math.max(0, (COMP_NET.lonely || 0) - ease); if (hands) SOCIAL.glow = 1; } });
   // THE KITCHEN. Pears from the bowl and water from the tap (companion-kitchen.js); the same two things whether they
   // choose it themselves or a person guiding them clicks the bowl or the sink.
   const kitchenHiss = { g: null };
@@ -8935,9 +8969,8 @@ window.sim.companion = COMPANION;
         return COMPANION.sitOn(st);
       }
       if(a.kind==='lie'){
-        const b=bedSpots();if(!b)throw Error('no bed');
+        const b=bedSpots(BED_SIDE.companion);if(!b)throw Error('no bed');
         await walkTo(b.stand.x,b.stand.z,active);if(!active())return;
-        if(LIE.on)throw Error('bed taken');
         return void COMPANION.lieInBed();
       }
       if(a.kind==='ori'){
@@ -8959,7 +8992,7 @@ window.sim.companion = COMPANION;
       try{up=FOREST.on&&!!sunReading().sun.up;}catch{}
       try{soft=/grass|rug|moss|leaf|earth|turf/.test(groundSurface(p.x-FOREST.center.x,p.z-FOREST.center.z).kind);}catch{}
       const open=room==='outside';
-      return {ducks_near:cabinOn()&&pierHas(p)&&!!PORCH.ducks?.near(PIER.spot[0],PIER.end[3]+1),watching_tv:TV_WATCH.comp,tv_glow:TV_WATCH.compGlow,tv_channel:globalThis.cabinTVShow?.channel,tv_stale:TV_WATCH.stale.comp,together_s:SOCIAL.together,shared:SOCIAL.glow,room,sector:open?sector(localGround(p)):null,ground:open?groundOf(p):null,air_c:air,wet:n.wet||0,hunger:n.hunger,thirst:n.thirst,pears:COMPANION.kitchen?.pearsLeft||0,in_sun:open&&up&&rain<.05,soft_ground:soft,
+      return {ducks_near:cabinOn()&&pierHas(p)&&!!PORCH.ducks?.near(PIER.spot[0],PIER.end[3]+1),watching_tv:TV_WATCH.comp,tv_glow:TV_WATCH.compGlow,tv_channel:globalThis.cabinTVShow?.channel,tv_stale:TV_WATCH.stale.comp,together_s:SOCIAL.together,shared:SOCIAL.glow,sharing_bed:LIE.on&&inBedToo(),room,sector:open?sector(localGround(p)):null,ground:open?groundOf(p):null,air_c:air,wet:n.wet||0,hunger:n.hunger,thirst:n.thirst,pears:COMPANION.kitchen?.pearsLeft||0,in_sun:open&&up&&rain<.05,soft_ground:soft,
         fire_distance_m:fireAwayFrom(p,room),
         x:p.x,z:p.z,fatigue:n.fatigue,lonely:n.lonely,sitting:COMPANION.pose==='sit',lying:COMPANION.pose==='lie',
         speed_mps:COMPANION.pose==='walk'?.85:0,night:NIGHT.k,rain_mm_h:rain,snow_mm_h:FOREST.on?SNOW.fall:0,snow_m:FOREST.on?SNOW.depth:0,
@@ -8991,7 +9024,7 @@ window.sim.companion = COMPANION;
       let a;
       try{
         const r=read(),d=n.mind.decide(r,{cabin:cabinOn(),room:r.room,sitting:r.sitting,lying:r.lying,watchingTV:TV_WATCH.comp,seatKey:COMPANION.seatKey,onPier:cabinOn()&&pierHas(here()),...fireCtx(COMPANION.pose==='sit'?COMPANION.seatKey:null),...coffeeCtx(COMPANION.pose==='sit'?COMPANION.seatKey:null),
-          oriSeatKey:SIT.kT>.5?SIT.chair?.key:null,oriLying:LIE.on,oriNear:near,oriBusy:LIE.on||S.mode!=='stand'||!!(ORI_FIRE?.busy||ORI_DUCKS?.busy||ORI_COFFEE?.busy)||props.some(q=>q.heldBy),pears:COMPANION.kitchen?.pearsLeft||0},Date.now()/1000);
+          oriSeatKey:SIT.kT>.5?SIT.chair?.key:null,oriNear:near,oriBusy:LIE.on||S.mode!=='stand'||!!(ORI_FIRE?.busy||ORI_DUCKS?.busy||ORI_COFFEE?.busy)||props.some(q=>q.heldBy),pears:COMPANION.kitchen?.pearsLeft||0},Date.now()/1000);
         a=d.action;n.doing=a.name;n.needs=d.needs;n.air=r.air_c;
         line.textContent='doing: '+named(a.name);
         dirty=true;
@@ -9248,7 +9281,7 @@ function animate() {
   stepHugBtn(); stepSpotBtns();
   COMPANION?.kitchen?.step(dt);
   if (COMPANION?.visible && COMPANION?.api) {
-    COMPANION.stepWatching?.(dt); COMPANION.api.frame(dt); stepCompanionSnow(dt);
+    COMPANION.stepWatching?.(dt); COMPANION.together?.step(dt); COMPANION.api.frame(dt); stepCompanionSnow(dt);
     COMPANION.kitchen?.settle(dt);
     if (COMPANION.pose === 'walk' && COMPANION.api.walk?.read()?.active) {
       if ((CONTROL.keyWalk || CONTROL.keyBack) && companionRoomAhead(CONTROL.keyBack, 0.5) < 0.5) COMPANION.api.walk.stop();

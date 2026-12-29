@@ -27,7 +27,7 @@ const soleTemp = (c, foot) => foot != null && foot < 28 && c - foot > 3 ? 'It is
 function support({ sit, bed, soles, lying, speed, low, foot_c }) {
   if (bed?.lying) {
     const c = bed.comforter.temp_c, warm = c < 23 ? 'The quilt is still cool along my back' : c < 27 ? 'The quilt is warming in the shape of me' : c < 31 ? 'The quilt has gone warm and is giving my own heat back to me' : 'I can hardly tell where the quilt ends and I begin';
-    return `The bed has all of me, from my heels to the back of my head, and there is nothing left to hold up. ${warm}, and my hips have sunk the deepest.`;
+    return `The bed has all of me, from my heels to the back of my head, and there is nothing left to hold up. ${warm}, and my hips have sunk the deepest.${bed.beside_me?.feels ? ' ' + bed.beside_me.feels : ''}`;
   }
   const feet = ['left', 'right'].map(k => soles?.[k]).filter(f => f?.on_ground);
   if (sit?.sitting) {

@@ -305,7 +305,7 @@ export function createShoes(THREE, { AN, FEM, shin, bones, bindInv, snow, leathe
       varying vec4 vLook; varying vec3 vRest; varying vec3 vRestN; varying vec2 vFlex;
       // creases over the ball of the foot: always a trace of them, deep when the foot bends
       float shoeCrease(vec3 p, float bend) { float z = p.z - ${(P.hinge - 0.002).toFixed(4)} + 0.16 * (p.x - 0.005) + 2.2 * p.x * p.x + 0.0016 * sin(p.x * 160.0 + 1.0), up = smoothstep(${FEM ? '0.030, 0.052' : '0.040, 0.066'}, p.y);
-        float a = exp(-pow((z + 0.0135) / 0.0040, 2.0)) + 0.85 * exp(-pow((z - 0.0010) / 0.0036, 2.0)) + 0.6 * exp(-pow((z - 0.0150) / 0.0036, 2.0)), b = exp(-pow((z + 0.0060) / 0.0042, 2.0)) + 0.8 * exp(-pow((z - 0.0080) / 0.0042, 2.0));
+        float a = exp(-pow2((z + 0.0135) / 0.0040)) + 0.85 * exp(-pow2((z - 0.0010) / 0.0036)) + 0.6 * exp(-pow2((z - 0.0150) / 0.0036)), b = exp(-pow2((z + 0.0060) / 0.0042)) + 0.8 * exp(-pow2((z - 0.0080) / 0.0042));
         return up * (b * (0.0004 + 0.0062 * bend) - a * (0.0007 + 0.0060 * bend)); }`;
   const MOVE = `mat4 shoeM; { int k = aRig.x > 0.5 ? 3 : 0; shoeM = uShoe[k] * (1.0 - aRig.y - aRig.z) + uShoe[k + 1] * aRig.y + uShoe[k + 2] * aRig.z; }`;
   const PLACE = `vec2 flex = uFlex[aRig.x > 0.5 ? 1 : 0]; vec3 shoeP = position; if (aLook.x < 0.5) shoeP += normal * shoeCrease(aRest, flex.x);
@@ -347,7 +347,7 @@ export function createShoes(THREE, { AN, FEM, shin, bones, bindInv, snow, leathe
         float rimE = (1.0 - smoothstep(0.0002, 0.0013, vLook.z)) * fold; worn = max(worn, 0.45 * rimE);
         shoeC = mix(shoeC, shoeC * 1.55 + vec3(0.020, 0.012, 0.006), clamp(worn, 0.0, 1.0)); shoeR += 0.14 * worn;
         // two rows of thread along each cut edge, each lying in its own groove
-        if (part < 0.5) { float tr = max(sRow(vLook.z, 0.0026, vLook.y, 0.0031, 0.00042), sRow(vLook.z, 0.0052, vLook.y + 0.0012, 0.0031, 0.00042)), gr = exp(-pow((vLook.z - 0.0026) / 0.0007, 2.0)) + exp(-pow((vLook.z - 0.0052) / 0.0007, 2.0));
+        if (part < 0.5) { float tr = max(sRow(vLook.z, 0.0026, vLook.y, 0.0031, 0.00042), sRow(vLook.z, 0.0052, vLook.y + 0.0012, 0.0031, 0.00042)), gr = exp(-pow2((vLook.z - 0.0026) / 0.0007)) + exp(-pow2((vLook.z - 0.0052) / 0.0007));
           shoeC *= 1.0 - 0.22 * gr * sFade(px / 0.0012); shoeH += -0.00022 * gr + 0.00034 * tr; shoeC = mix(shoeC, ${col('thread')}, 0.9 * tr); shoeR = mix(shoeR, 0.8, tr); }
         else { shoeR += 0.12; }
         shoeC *= mix(0.55, 1.0, smoothstep(0.0, 0.012, vRest.y - ${FEM ? '0.0' : '0.018'}));

@@ -91,7 +91,7 @@ export function cabinWindow(w) {
     roughness:.12,metalness:.16,side:THREE.DoubleSide,depthWrite:false});
   glass.onBeforeCompile=sh=>{
     sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',
-      'diffuseColor.a += .23*pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0);\n#include <opaque_fragment>');
+      'diffuseColor.a += .23*pow(max(0.0,1.0-abs(dot(normal,normalize(vViewPosition)))),3.0);\n#include <opaque_fragment>');
   };
   const pane=new THREE.Mesh(new THREE.PlaneGeometry(gw,gh),glass);
   pane.name='Window glass';pane.renderOrder=3;group.add(pane);
