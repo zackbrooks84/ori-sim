@@ -454,7 +454,7 @@ def claude_file() -> bytes:
     return file.getvalue()
 
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 own_port = False      # True when a port was asked for, so an AI has to be told about it too
 mcp = Mcp("ori", "Ori", VERSION, "")
 command = mcp.command
